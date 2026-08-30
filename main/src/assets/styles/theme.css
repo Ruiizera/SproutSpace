@@ -1,0 +1,28 @@
+:root {
+  /* Cute Pastel Palette */
+  --sprout-green: #d2f1d2;
+  --blossom-pink: #ffdcd2;
+  --lavender-dream: #e8d7ff;
+  --sky-breeze: #d2eaff;
+  --butter-yellow: #fff3cd;
+  
+  /* Neutral Pastel Tones */
+  --bg-cream: #faf9f6;
+  --card-white: #ffffff;
+  --text-dark: #2d3748;
+  --text-muted: #718096;
+
+  /* Bouncy UI Physics */
+  --radius-bouncy: 20px;
+  --transition-bounce: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --shadow-cute: 0 8px 0px rgba(45, 55, 72, 0.05);
+  --shadow-hover: 0 12px 0px rgba(45, 55, 72, 0.08);
+}
+
+body {
+  background-color: var(--bg-cream);
+  color: var(--text-dark);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}

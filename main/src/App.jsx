@@ -1,0 +1,193 @@
+import './App.css'
+import { useState } from 'react'
+import WorkspaceLayout from './layouts/WorkspaceLayout'
+import Dashboard from './components/dashboard/Dashboard'
+import TaskList from './features/tasks/TaskList'
+import Notes from './features/notes/Notes'
+import BudgetTracker from './features/budget/BudgetTracker'
+
+function App() {
+  const [activeTab, setActiveTab] = useState('Dashboard')
+  
+  // Tasks state
+  const [tasks, setTasks] = useState([])
+  const [newTask, setNewTask] = useState('')
+
+  // Notes state
+  const [notes, setNotes] = useState([])
+  const [newNote, setNewNote] = useState('')
+
+  // Budget state
+  const [transactions, setTransactions] = useState([])
+  const [itemLabel, setItemLabel] = useState('')
+  const [itemAmount, setItemAmount] = useState('')
+  const [itemType, setItemType] = useState('Expense')
+  const [editingId, setEditingId] = useState(null)
+
+  // Task Handlers
+  const handleAddTask = (e) => {
+    e.preventDefault()
+    if (!newTask.trim()) return
+    setTasks([...tasks, { id: Date.now(), text: newTask, completed: false }])
+    setNewTask('')
+  }
+
+  const toggleTask = (id) => {
+    setTasks(tasks.map(task =>
+      task.id === id ? { ...task, completed: !task.completed } : task
+    ))
+  }
+
+  const deleteTask = (id) => {
+    setTasks(tasks.filter(task => task.id !== id))
+  }
+
+  // Note Handlers
+  const handleAddNote = (e) => {
+    e.preventDefault()
+    if (!newNote.trim()) return
+    setNotes([...notes, { id: Date.now(), text: newNote }])
+    setNewNote('')
+  }
+
+  const deleteNote = (id) => {
+    setNotes(notes.filter(note => note.id !== id))
+  }
+
+  // Budget Handlers
+  const handleAddOrUpdateTransaction = (e) => {
+    e.preventDefault()
+    if (!itemLabel.trim() || !itemAmount || parseFloat(itemAmount) <= 0) return
+
+    if (editingId) {
+      setTransactions(transactions.map(t => 
+        t.id === editingId 
+          ? { ...t, label: itemLabel, amount: parseFloat(itemAmount), type: itemType } 
+          : t
+      ))
+      setEditingId(null)
+    } else {
+      setTransactions([
+        ...transactions,
+        {
+          id: Date.now(),
+          label: itemLabel,
+          amount: parseFloat(itemAmount),
+          type: itemType
+        }
+      ])
+    }
+
+    setItemLabel('')
+    setItemAmount('')
+    setItemType('Expense')
+  }
+
+  const startEditTransaction = (item) => {
+    setEditingId(item.id)
+    setItemLabel(item.label)
+    setItemAmount(item.amount)
+    setItemType(item.type)
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setItemLabel('')
+    setItemAmount('')
+    setItemType('Expense')
+  }
+
+  const duplicateTransaction = (item) => {
+    setTransactions([
+      ...transactions,
+      {
+        id: Date.now(),
+        label: `${item.label} (Copy)`,
+        amount: item.amount,
+        type: item.type
+      }
+    ])
+  }
+
+  const deleteTransaction = (id) => {
+    setTransactions(transactions.filter(t => t.id !== id))
+  }
+
+  // Calculations
+  const totalTasks = tasks.length
+  const completedTasks = tasks.filter(t => t.completed).length
+  const pendingTasks = totalTasks - completedTasks
+
+  const totalIncome = transactions
+    .filter(t => t.type === 'Income')
+    .reduce((acc, curr) => acc + curr.amount, 0)
+
+  const totalExpenses = transactions
+    .filter(t => t.type === 'Expense')
+    .reduce((acc, curr) => acc + curr.amount, 0)
+
+  const totalSavings = transactions
+    .filter(t => t.type === 'Savings')
+    .reduce((acc, curr) => acc + curr.amount, 0)
+
+  const remainingBalance = totalIncome - (totalExpenses + totalSavings)
+
+  return (
+    <WorkspaceLayout activeTab={activeTab} setActiveTab={setActiveTab}>
+      {activeTab === 'Dashboard' && (
+        <Dashboard
+          totalTasks={totalTasks}
+          completedTasks={completedTasks}
+          pendingTasks={pendingTasks}
+          notesCount={notes.length}
+          remainingBalance={remainingBalance}
+        />
+      )}
+
+      {activeTab === 'Tasks' && (
+        <TaskList
+          tasks={tasks}
+          newTask={newTask}
+          setNewTask={setNewTask}
+          handleAddTask={handleAddTask}
+          toggleTask={toggleTask}
+          deleteTask={deleteTask}
+        />
+      )}
+
+      {activeTab === 'Notes' && (
+        <Notes
+          notes={notes}
+          newNote={newNote}
+          setNewNote={setNewNote}
+          handleAddNote={handleAddNote}
+          deleteNote={deleteNote}
+        />
+      )}
+
+      {activeTab === 'Budget' && (
+        <BudgetTracker
+          transactions={transactions}
+          itemLabel={itemLabel}
+          setItemLabel={setItemLabel}
+          itemAmount={itemAmount}
+          setItemAmount={setItemAmount}
+          itemType={itemType}
+          setItemType={setItemType}
+          editingId={editingId}
+          handleAddOrUpdateTransaction={handleAddOrUpdateTransaction}
+          startEditTransaction={startEditTransaction}
+          cancelEdit={cancelEdit}
+          duplicateTransaction={duplicateTransaction}
+          deleteTransaction={deleteTransaction}
+          totalIncome={totalIncome}
+          totalExpenses={totalExpenses}
+          totalSavings={totalSavings}
+          remainingBalance={remainingBalance}
+        />
+      )}
+    </WorkspaceLayout>
+  )
+}
+
+export default App
