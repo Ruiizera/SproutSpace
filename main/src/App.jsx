@@ -55,7 +55,7 @@ function App() {
   }
 
   // Budget Handlers
-  const handleAddOrUpdateTransaction = (e) => {
+  const handleAddOrUpdateTransaction = (e, cutoff) => {
     e.preventDefault()
     if (!itemLabel.trim() || !itemAmount || parseFloat(itemAmount) <= 0) return
 
@@ -73,7 +73,8 @@ function App() {
           id: Date.now(),
           label: itemLabel,
           amount: parseFloat(itemAmount),
-          type: itemType
+          type: itemType,
+          cutoff: cutoff || '15th'
         }
       ])
     }
