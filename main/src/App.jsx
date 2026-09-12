@@ -1,10 +1,17 @@
 import './App.css'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
 import Dashboard from './components/dashboard/Dashboard'
 import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
+
+// Helper function to format Date object into YYYY-MM Format
+  const getMonthKey = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
 
 function App() {
   const [activeTab, setActiveTab] = useState('Dashboard')
@@ -18,11 +25,18 @@ function App() {
   const [newNote, setNewNote] = useState('')
 
   // Budget state
-  const [transactions, setTransactions] = useState([])
+  const [transactions, setTransactions] = useState(() => {
+    const saved = localStorage.getItem('budget_transactions');
+    return saved ? JSON.parse(saved) : [];
+  });
   const [itemLabel, setItemLabel] = useState('')
   const [itemAmount, setItemAmount] = useState('')
   const [itemType, setItemType] = useState('Expense')
   const [editingId, setEditingId] = useState(null)
+
+  useEffect(() => {
+  localStorage.setItem('budget_transactions', JSON.stringify(transactions));
+  }, [transactions]);
 
   // Task Handlers
   const handleAddTask = (e) => {
@@ -54,6 +68,20 @@ function App() {
     setNotes(notes.filter(note => note.id !== id))
   }
 
+  const [currentDate, setCurrentDate] = useState(new Date());
+
+  // Derive the active month key (e.g '2026-09')
+  const activeMonthKey = getMonthKey(currentDate);
+
+  // Month navigation handlers
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+  };
+
   // Budget Handlers
   const handleAddOrUpdateTransaction = (e, cutoff) => {
     e.preventDefault()
@@ -74,7 +102,8 @@ function App() {
           label: itemLabel,
           amount: parseFloat(itemAmount),
           type: itemType,
-          cutoff: cutoff || '15th'
+          cutoff: cutoff || '15th',
+          monthKey : activeMonthKey
         }
       ])
     }
@@ -83,6 +112,10 @@ function App() {
     setItemAmount('')
     setItemType('Expense')
   }
+
+  const monthlyTransaction = transactions.filter(
+    t => (t.monthKey || activeMonthKey) === activeMonthKey
+  );
 
   const startEditTransaction = (item) => {
     setEditingId(item.id)
@@ -119,15 +152,15 @@ function App() {
   const completedTasks = tasks.filter(t => t.completed).length
   const pendingTasks = totalTasks - completedTasks
 
-  const totalIncome = transactions
+  const totalIncome = monthlyTransaction
     .filter(t => t.type === 'Income')
     .reduce((acc, curr) => acc + curr.amount, 0)
 
-  const totalExpenses = transactions
+  const totalExpenses = monthlyTransaction
     .filter(t => t.type === 'Expense')
     .reduce((acc, curr) => acc + curr.amount, 0)
 
-  const totalSavings = transactions
+  const totalSavings = monthlyTransaction
     .filter(t => t.type === 'Savings')
     .reduce((acc, curr) => acc + curr.amount, 0)
 
@@ -168,7 +201,10 @@ function App() {
 
       {activeTab === 'Budget' && (
         <BudgetTracker
-          transactions={transactions}
+          transactions={monthlyTransaction}
+          currentDate={currentDate}
+          handlePrevMonth={handlePrevMonth}
+          handleNextMonth={handleNextMonth}
           itemLabel={itemLabel}
           setItemLabel={setItemLabel}
           itemAmount={itemAmount}

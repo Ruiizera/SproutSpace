@@ -1,6 +1,7 @@
 import React from 'react';
 export default function BudgetTracker({
   transactions = [],
+  currentDate,
   itemLabel,
   setItemLabel,
   itemAmount,
@@ -9,6 +10,8 @@ export default function BudgetTracker({
   setItemType,
   editingId,
   handleAddOrUpdateTransaction,
+  handlePrevMonth,
+  handleNextMonth,
   startEditTransaction,
   cancelEdit,
   duplicateTransaction,
@@ -20,6 +23,14 @@ export default function BudgetTracker({
 }) {
   //To track which cutoff is selected in the input form
   const [cutoff, setCutoff] = React.useState('15th'); 
+
+  // Format date display (e.g., "September 2025")
+  const formattedMonth = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    handleAddOrUpdateTransaction(e, cutoff);
+  };
 
   // Function to handle to sum up income, expenses, and savings for any subset of items
   const getTotals = (items) => {
@@ -37,25 +48,109 @@ export default function BudgetTracker({
   const totals15 = getTotals(cutOff15items);
   const totals30 = getTotals(cutOff30items);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    handleAddOrUpdateTransaction(e, cutoff);
-  };
+  
   
   return (
     <div>
       <h2>Budget Tracker 💸</h2>
 
-      {/* --- SIDE-BY-SIDE CUT-OFF CARDS --- */}
-      <div style={{display: 'flex', gap: '20px', margin: '20px 0', flexWrap: 'wrap'}}>
+      {/* --- MONTH NAVIGATION BAR */}
+      <div style={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        boxSizing: 'border-box',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '12px',
+        padding: '12px 20px',
+        margin: '15px 0 20px 0',
+        boxShadow: '0 2px 4px rgba(0, 0, 0, 0.03)'
+      }}>
 
-        {/* 15th Cut-Off Card */}
-        <div style={{flex: '1', minWidth: '280px', padding: '20px', borderRadius: '16px',
-           backgroundColor: '#ffffff', border: '1px solid #e2e8f0', 
-           boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)'}}> 
+      {/* Left Arrow */}
+      
+        <button
+          onClick={handlePrevMonth}
+          style={{
+            backgroundColor: '#f8fafc',
+            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            width: '32px',
+            height: '32px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            fontSize: '0.9rem',
+            fontWeight: 'bold',
+            color: '#334155'
+          }}
+        >
+          &lt;
+        </button>
+      
+      {/* Centered Month Title */}
+      <span style={{
+        position: 'absolute',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        fontSize: '1.25rem',
+        fontWeight: '700',
+        color: '#0f172a',
+        pointerEvents: 'none' 
+      }}>
+        {formattedMonth}
+      </span>
+          
+    {/* Right Section: Today Jump Button & Monthly Status */}
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <span style={{
+        fontSize: '0.85rem',
+        backgroundColor: '#f1f5f9',
+        color: '#475569',
+        padding: '6px 12px',
+        borderRadius: '20px',
+        fontWeight: '500'
+      }}>
+        {transactions.length} {transactions.length === 1 ? 'entry' : 'entries'}
+      </span>
+
+    <button 
+      onClick={handleNextMonth}
+      style={{
+        backgroundColor: '#f8fafc',
+        border: '1px solid #cbd5e1',
+        borderRadius: '8px',
+        width: '32px',
+        height: '32px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        fontSize: '0.9rem',
+        fontWeight: 'bold',
+        color: '#334155'
+      }}
+    >
+      &gt;
+    </button>
+  </div>
+
+    
+    </div>
+
+    {/* --- SIDE-BY-SIDE CUT-OFF CARDS --- */}
+    <div style={{display: 'flex', gap: '20px', margin: '20px 0', flexWrap: 'wrap'}}>
+      {/* 15th Cut-Off Card */}
+      <div style={{flex: '1', minWidth: '280px', padding: '20px', borderRadius: '16px',
+        backgroundColor: '#ffffff', border: '1px solid #e2e8f0', 
+        boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)'}}> 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#1e293b'}}>15th Cut-Off</h3>
-          <span style= {{ fontSize: '0.85rem', color: '#6478b'}}>1st - 15th</span> 
+          <span style= {{ fontSize: '0.85rem', color: '#64748b'}}>1st - 15th</span> 
         </div>
 
         <div style={{ margin: '15px 0' }}>
@@ -83,12 +178,12 @@ export default function BudgetTracker({
         </div>
       </div>
 
-      {/* 30th Cut-Off Card */}
+    {/* 30th Cut-Off Card */}
       <div style= {{ flex: 1, minWidth: '280px', padding: '20px', borderRadius: '16px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)'}}>
-          <div style= {{ display: 'flex', justifyContent: 'space-between' , alignItems: 'center' }}>
-            <h3 style= {{ margin: 0, fontSize: '1.2rem', color: '#1e293b'}}>30th Cut-Off</h3>
-            <span style= {{ fontSize: '0.85rem', color: '#6478b'}}>16th - End</span>
-          </div>
+        <div style= {{ display: 'flex', justifyContent: 'space-between' , alignItems: 'center' }}>
+          <h3 style= {{ margin: 0, fontSize: '1.2rem', color: '#1e293b'}}>30th Cut-Off</h3>
+            <span style= {{ fontSize: '0.85rem', color: '#64748b'}}>16th - End</span>
+        </div>
           <div style= {{ margin: '15px 0' }}>
             <span style= {{ fontSize: '2rem', fontWeight: 'bold', color: totals30.remaining >= 0 ? '#2d6a4f' : '#c9184a' }}>
               ₱{totals30.remaining.toLocaleString()}
@@ -139,7 +234,7 @@ export default function BudgetTracker({
             </div>
           </div>
         </div>
-        {/* --- INPUT FORM --- */}
+      {/* --- INPUT FORM --- */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '25px'}}>
           <input
             type="text"
@@ -164,7 +259,7 @@ export default function BudgetTracker({
             <option value="Savings">Savings</option>
           </select>
 
-          {/* Cutoff Dropdown */}
+        {/* Cutoff Dropdown */}
           <select
             value={cutoff}
             onChange={(e) => setCutoff(e.target.value)}
@@ -184,7 +279,7 @@ export default function BudgetTracker({
           )}
         </form>
 
-        {/* --- TRANSACTIONS COLUMNS --- */}
+      {/* --- TRANSACTIONS COLUMNS --- */}
         <div style={{ display: 'flex', gap: '15px', marginTop: '25px', flexWrap: 'wrap'}}>
          {['Income', 'Expense', 'Savings'].map(type => (
           <div key={type} style={{ flex: 1, minWidth: '220px', background: '#fafafc', padding: '15px', borderRadius: '12px', border: '1px solid #eee' }}>
