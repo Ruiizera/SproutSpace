@@ -1,16 +1,34 @@
-# React + Vite
+# SproutSpace  🌱
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SproutSpace is a personal productivity dashboard designed to help users track daily tasks, organize notes, and manage budgets efficiently—all within a dark-mode production environment.
 
-Currently, two official plugins are available:
+**Developer:** [Ruiizera](https://github.com/Ruiizera)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🚀 Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+* **Dashboard Overview:** Real-time statistics tracking total, completed, and pending tasks, saved notes, and remaining budget.
+* **Task Manager:** Clean task tracking with priority badges (`Low`, `Medium`, `High`), view filters (`All`, `Active`, `Completed`), and visual completion toggles.
+* **Notes Hub:** Centralized place for quick notes and ideas.
+* **Budget Tracker:** Financial planner to monitor expenses and remaining balance.
+* **Persistence:** Uses browser `localStorage` to ensure your tasks and data remain intact across sessions.
+* **Modern UI:** Built with a high-contrast dark theme optimized for readability and responsive layout.
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🛠️ Tech Stack
+
+* **Frontend:** React (JSX)
+* **Build Tool:** Vite
+* **Styling:** CSS3 (Custom Design System with CSS Variables)
+* **Hosting & Deployment:** [Vercel](https://vercel.com/)
+
+---
+
+## ⚡ Getting Started Locally
+
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/Ruiizera/sproutspace.git](https://github.com/Ruiizera/sproutspace.git)
+   cd sproutspace
