@@ -17,8 +17,14 @@ function App() {
   const [activeTab, setActiveTab] = useState('Dashboard')
   
   // Tasks state
-  const [tasks, setTasks] = useState([])
-  const [newTask, setNewTask] = useState('')
+  const [tasks, setTasks] = useState(() => { 
+    const savedTasks = localStorage.getItem('sprout_tasks');
+    return savedTasks ? JSON.parse(savedTasks) : [];
+  });
+  
+  useEffect(() => {
+    localStorage.setItem('sprout_tasks', JSON.stringify(tasks));
+  }, [tasks]);
 
   // Notes state
   const [notes, setNotes] = useState([])
@@ -39,11 +45,9 @@ function App() {
   }, [transactions]);
 
   // Task Handlers
-  const handleAddTask = (e) => {
-    e.preventDefault()
-    if (!newTask.trim()) return
-    setTasks([...tasks, { id: Date.now(), text: newTask, completed: false }])
-    setNewTask('')
+  const handleAddTask = (text, priority = 'Medium') => {
+    if (!text.trim()) return
+    setTasks([...tasks, { id: Date.now(), text, priority, completed: false }])
   }
 
   const toggleTask = (id) => {
@@ -181,11 +185,9 @@ function App() {
       {activeTab === 'Tasks' && (
         <TaskList
           tasks={tasks}
-          newTask={newTask}
-          setNewTask={setNewTask}
-          handleAddTask={handleAddTask}
-          toggleTask={toggleTask}
-          deleteTask={deleteTask}
+          onAddTask={handleAddTask}
+          onToggleTask={toggleTask}
+          onDeleteTask={deleteTask}
         />
       )}
 
