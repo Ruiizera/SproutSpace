@@ -1,6 +1,6 @@
 # SproutSpace  🌱
 
-SproutSpace is a personal productivity dashboard designed to help users track daily tasks, organize notes, and manage budgets efficiently—all within a dark-mode production environment.
+SproutSpace is a modular personal productivity workspace designed to streamline daily workflows, organization, and personal management—all within an intuitive, customizable interface.
 
 **Developer:** [Ruiizera](https://github.com/Ruiizera)
 
