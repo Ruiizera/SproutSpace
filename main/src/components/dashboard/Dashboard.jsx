@@ -24,7 +24,7 @@ export default function Dashboard({ totalTasks, completedTasks, pendingTasks, no
             <span className="stat-value">{notesCount}</span>
           </div>
           <div className="stat-card highlight">
-            <span className="stat-label">Remaining Budget</span>
+            <span className="stat-label">Total in accounts</span>
             <span className="stat-value">₱{remainingBalance.toLocaleString()}</span>
           </div>
         </div>
