@@ -17,10 +17,39 @@ body {
 
 .sidebar {
   width: 260px;
+  display: flex;
+  flex-direction: column;
   background-color: #161821; 
   color: #94a3b8;
   padding: 28px 20px;
   border-right: 1px solid #282b3a;
+}
+
+.sidebar-account {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: 1px solid #282b3a;
+}
+
+.sidebar-email {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sign-out-btn {
+  background-color: #27272a;
+  color: #e2e8f0;
+  border: 1px solid #3f3f46;
+}
+
+.sign-out-btn:hover {
+  background-color: #3f3f46;
 }
 
 .sidebar h2 {
@@ -104,6 +133,7 @@ select,
 }
 
 input[type="text"],
+input[type="email"],
 input[type="number"],
 textarea,
 select {
@@ -124,12 +154,14 @@ textarea {
 }
 
 input[type="text"]::placeholder,
+input[type="email"]::placeholder,
 input[type="number"]::placeholder,
 textarea::placeholder {
   color: #71717a;
 }
 
 input[type="text"]:focus,
+input[type="email"]:focus,
 input[type="number"]:focus,
 textarea:focus,
 select:focus {
@@ -297,6 +329,74 @@ li {
 
 .stat-card.highlight .stat-value {
   color: #c084fc !important;
+}
+
+.auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px;
+  background-color: #161821;
+  border: 1px solid #282b3a;
+  border-radius: 20px;
+}
+
+.auth-card h2 {
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.auth-muted {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.auth-muted strong {
+  color: #e2e8f0;
+}
+
+.auth-form {
+  flex-direction: column;
+  margin: 20px 0 0;
+}
+
+.auth-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.auth-error {
+  margin-top: 12px;
+  color: #f87171;
+  font-size: 0.9rem;
+}
+
+.sync-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  color: #fecaca;
+  font-size: 0.9rem;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid #7f1d1d;
+  border-radius: 12px;
+}
+
+.sync-error button {
+  padding: 4px 10px;
+  font-size: 0.8rem;
 }
 
 .budget-view .subtitle {

@@ -1,91 +1,238 @@
 import './App.css'
 import { useState, useEffect } from 'react'
+import { supabase } from './lib/supabase'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
+import SignIn from './components/auth/SignIn'
 import Dashboard from './components/dashboard/Dashboard'
 import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 
+const toAccount = (row) => ({
+  id: row.id,
+  name: row.name,
+  description: row.description || '',
+  imageDataUrl: row.image_data_url || '',
+  amount: Number(row.amount)
+})
+
+const toAccountRow = (account) => ({
+  name: account.name,
+  description: account.description,
+  image_data_url: account.imageDataUrl,
+  amount: account.amount
+})
+
+// Uploads anything saved in this browser before cloud sync existed, then clears it.
+// Shared promise so React StrictMode's double effect run doesn't insert twice.
+let localImport = null
+
+const importLocalData = () => {
+  if (!localImport) {
+    localImport = (async () => {
+      const localAccounts = JSON.parse(localStorage.getItem('budget_accounts') || '[]')
+      if (localAccounts.length) {
+        const { error } = await supabase.from('accounts').insert(localAccounts.map(toAccountRow))
+        if (error) throw error
+      }
+      localStorage.removeItem('budget_accounts')
+
+      const localTasks = JSON.parse(localStorage.getItem('sprout_tasks') || '[]')
+      if (localTasks.length) {
+        const { error } = await supabase.from('tasks').insert(
+          localTasks.map(({ text, priority, completed }) => ({ text, priority, completed }))
+        )
+        if (error) throw error
+      }
+      localStorage.removeItem('sprout_tasks')
+      localStorage.removeItem('budget_transactions')
+    })()
+  }
+  return localImport
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState('Dashboard')
-  
-  // Tasks state
-  const [tasks, setTasks] = useState(() => { 
-    const savedTasks = localStorage.getItem('sprout_tasks');
-    return savedTasks ? JSON.parse(savedTasks) : [];
-  });
-  
-  useEffect(() => {
-    localStorage.setItem('sprout_tasks', JSON.stringify(tasks));
-  }, [tasks]);
+  const [session, setSession] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [syncError, setSyncError] = useState('')
 
-  // Notes state
+  const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [newNote, setNewNote] = useState('')
-
-  // Budget accounts
-  const [accounts, setAccounts] = useState(() => {
-    if (localStorage.getItem('budget_transactions')) {
-      localStorage.removeItem('budget_transactions');
-    }
-    const saved = localStorage.getItem('budget_accounts');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [accounts, setAccounts] = useState([])
 
   useEffect(() => {
-    localStorage.setItem('budget_accounts', JSON.stringify(accounts));
-  }, [accounts]);
+    if (!supabase) return
 
-  // Task Handlers
-  const handleAddTask = (text, priority = 'Medium') => {
-    if (!text.trim()) return
-    setTasks([...tasks, { id: Date.now(), text, priority, completed: false }])
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setAuthReady(true)
+    })
+
+    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession)
+    })
+
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const userId = session?.user?.id
+
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+
+    const loadData = async () => {
+      try {
+        await importLocalData()
+      } catch (error) {
+        console.error('Could not import local data', error)
+      }
+
+      const [accountsResult, tasksResult, notesResult] = await Promise.all([
+        supabase.from('accounts').select('*').order('created_at'),
+        supabase.from('tasks').select('*').order('created_at'),
+        supabase.from('notes').select('*').order('created_at')
+      ])
+
+      if (cancelled) return
+
+      const failed = accountsResult.error || tasksResult.error || notesResult.error
+      if (failed) {
+        setSyncError(failed.message)
+        return
+      }
+
+      setAccounts(accountsResult.data.map(toAccount))
+      setTasks(tasksResult.data)
+      setNotes(notesResult.data)
+    }
+
+    loadData()
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  const reportError = (error) => {
+    console.error(error)
+    setSyncError(error.message)
   }
 
-  const toggleTask = (id) => {
-    setTasks(tasks.map(task =>
-      task.id === id ? { ...task, completed: !task.completed } : task
+  // Task Handlers
+  const handleAddTask = async (text, priority = 'Medium') => {
+    if (!text.trim()) return
+    const { data, error } = await supabase
+      .from('tasks')
+      .insert({ text, priority })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setTasks(current => [...current, data])
+  }
+
+  const toggleTask = async (id) => {
+    const task = tasks.find(item => item.id === id)
+    if (!task) return
+    const { error } = await supabase
+      .from('tasks')
+      .update({ completed: !task.completed })
+      .eq('id', id)
+    if (error) return reportError(error)
+    setTasks(current => current.map(item =>
+      item.id === id ? { ...item, completed: !task.completed } : item
     ))
   }
 
-  const deleteTask = (id) => {
-    setTasks(tasks.filter(task => task.id !== id))
+  const deleteTask = async (id) => {
+    const { error } = await supabase.from('tasks').delete().eq('id', id)
+    if (error) return reportError(error)
+    setTasks(current => current.filter(task => task.id !== id))
   }
 
   // Note Handlers
-  const handleAddNote = (e) => {
+  const handleAddNote = async (e) => {
     e.preventDefault()
     if (!newNote.trim()) return
-    setNotes([...notes, { id: Date.now(), text: newNote }])
+    const { data, error } = await supabase
+      .from('notes')
+      .insert({ text: newNote })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setNotes(current => [...current, data])
     setNewNote('')
   }
 
-  const deleteNote = (id) => {
-    setNotes(notes.filter(note => note.id !== id))
+  const deleteNote = async (id) => {
+    const { error } = await supabase.from('notes').delete().eq('id', id)
+    if (error) return reportError(error)
+    setNotes(current => current.filter(note => note.id !== id))
   }
 
-  const handleSaveAccount = (account) => {
+  // Account Handlers
+  const handleSaveAccount = async (account) => {
     if (account.id) {
-      setAccounts(accounts.map(item =>
-        item.id === account.id ? { ...item, ...account } : item
+      const { data, error } = await supabase
+        .from('accounts')
+        .update(toAccountRow(account))
+        .eq('id', account.id)
+        .select()
+        .single()
+      if (error) return reportError(error)
+      setAccounts(current => current.map(item =>
+        item.id === account.id ? toAccount(data) : item
       ))
       return
     }
 
-    setAccounts([
-      ...accounts,
-      {
-        id: Date.now(),
-        name: account.name,
-        description: account.description,
-        imageDataUrl: account.imageDataUrl,
-        amount: account.amount
-      }
-    ])
+    const { data, error } = await supabase
+      .from('accounts')
+      .insert(toAccountRow(account))
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setAccounts(current => [...current, toAccount(data)])
   }
 
-  const deleteAccount = (id) => {
-    setAccounts(accounts.filter(account => account.id !== id))
+  const deleteAccount = async (id) => {
+    const { error } = await supabase.from('accounts').delete().eq('id', id)
+    if (error) return reportError(error)
+    setAccounts(current => current.filter(account => account.id !== id))
+  }
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    setAccounts([])
+    setTasks([])
+    setNotes([])
+    setSyncError('')
+  }
+
+  if (!supabase) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <h2>Setup needed</h2>
+          <p className="auth-muted">
+            Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your environment variables.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!authReady) {
+    return (
+      <div className="auth-screen">
+        <p className="auth-muted">Loading...</p>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <SignIn />
   }
 
   const totalTasks = tasks.length
@@ -94,7 +241,19 @@ function App() {
   const remainingBalance = accounts.reduce((sum, account) => sum + Number(account.amount || 0), 0)
 
   return (
-    <WorkspaceLayout activeTab={activeTab} setActiveTab={setActiveTab}>
+    <WorkspaceLayout
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      userEmail={session.user.email}
+      onSignOut={handleSignOut}
+    >
+      {syncError && (
+        <p className="sync-error">
+          Couldn't sync: {syncError}
+          <button type="button" onClick={() => setSyncError('')}>Dismiss</button>
+        </p>
+      )}
+
       {activeTab === 'Dashboard' && (
         <Dashboard
           totalTasks={totalTasks}
