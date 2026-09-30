@@ -1,4 +1,4 @@
-export default function WorkspaceLayout({ activeTab, setActiveTab, children }) {
+export default function WorkspaceLayout({ activeTab, setActiveTab, userEmail, onSignOut, children }) {
   return (
     <div className="app-container">
       <aside className="sidebar">
@@ -11,6 +11,14 @@ export default function WorkspaceLayout({ activeTab, setActiveTab, children }) {
             <li onClick={() => setActiveTab('Budget')}>Budget Tracker</li>
           </ul>
         </nav>
+        {onSignOut && (
+          <div className="sidebar-account">
+            <span className="sidebar-email">{userEmail}</span>
+            <button type="button" className="sign-out-btn" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        )}
       </aside>
 
       <main className="main-content">
