@@ -165,10 +165,10 @@ function App() {
     return true
   }
 
-  const updateNote = async (id, { title, text }) => {
+  const updateNote = async (id, changes) => {
     const { data, error } = await supabase
       .from('notes')
-      .update({ title, text })
+      .update(changes)
       .eq('id', id)
       .select()
       .single()
