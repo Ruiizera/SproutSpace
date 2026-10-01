@@ -1,0 +1,21 @@
+# SproutSpace AI Development Rules
+
+## 1. Secrets & Environment Variables
+- NEVER hardcode API keys, tokens, or credentials in code.
+- Access env vars via `import.meta.env.VITE_*`. Only the Supabase URL and publishable key belong in the frontend; never use the service role key.
+- When adding a new env var, also add a placeholder to `main/.env.example`.
+
+## 2. Data & Supabase
+- All app data (tasks, notes, accounts, expenses) is stored in Supabase, not localStorage.
+- Every new table must have Row Level Security enabled with policies restricting rows to `auth.uid() = user_id`. Put the SQL in `main/supabase/`.
+- Auth is email + password via Supabase. Let Supabase manage the session; never store passwords or tokens manually.
+
+## 3. Input Handling & UI Safety
+- Validate user input (trim, required fields, valid numbers) before saving.
+- Rely on React's default escaping; do not use `dangerouslySetInnerHTML` unless explicitly requested and sanitized with DOMPurify.
+- Show friendly error messages to the user; never display stack traces.
+
+## 4. Styling & Architecture
+- Dark theme only. Styles live in `main/src/App.css` as classes. Palette: page/cards `#161821`, inputs `#1e2029`, borders `#282b3a`/`#334155`, accent `#c084fc` (hover `#a855f7`), muted text `#94a3b8`, error `#f87171`.
+- Do not use the pastel variables in `assets/styles/theme.css` or add pastel inline styles. Inline styles are OK only for dynamic values (e.g. task priority colours).
+- Keep components small and in `src/components/` or `src/features/<feature>/`.
