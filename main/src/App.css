@@ -690,7 +690,8 @@ li {
     font-size: 1.4rem;
   }
 
-  .stat-card.highlight {
+  .stat-card.highlight,
+  .stat-card.wide {
     grid-column: 1 / -1;
   }
 
@@ -943,5 +944,208 @@ li {
   .notes-modal {
     max-height: calc(100dvh - 24px);
     padding: 14px 16px;
+  }
+}
+
+.month-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.month-nav-btn,
+.month-today-btn,
+.expense-copy-btn {
+  background-color: #27272a;
+  color: #e2e8f0;
+  border: 1px solid #3f3f46;
+}
+
+.month-nav-btn:hover,
+.month-today-btn:hover,
+.expense-copy-btn:hover {
+  background-color: #3f3f46;
+}
+
+.expense-copy-btn {
+  margin-bottom: 20px;
+  border-style: dashed;
+}
+
+.expense-copy-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.month-nav-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.month-label {
+  min-width: 150px;
+  text-align: center;
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.month-today-btn {
+  padding: 8px 14px;
+  font-size: 0.85rem;
+}
+
+.expense-summary {
+  margin-bottom: 24px;
+}
+
+.cutoff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.cutoff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background-color: #1e2029;
+  border: 1px solid #282b3a;
+  border-radius: 16px;
+}
+
+.cutoff-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cutoff-card-header h3 {
+  color: #f8fafc;
+  font-size: 1.05rem;
+}
+
+.cutoff-date {
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.cutoff-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.cutoff-total span {
+  color: #c084fc;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.cutoff-total small {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.cutoff-card .budget-empty {
+  font-size: 0.9rem;
+}
+
+.expense-item {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+}
+
+.expense-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.expense-name {
+  color: #f4f4f5;
+  word-break: break-word;
+}
+
+.expense-amount {
+  color: #ffffff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.expense-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.expense-actions button {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  border-radius: 8px;
+}
+
+.expense-item .expense-form {
+  flex: 1;
+}
+
+.expense-item.is-paid .expense-name,
+.expense-item.is-paid .expense-amount {
+  color: #71717a;
+  text-decoration: line-through;
+}
+
+.expense-form {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.expense-form input[type="text"] {
+  flex-basis: 100%;
+}
+
+@media (max-width: 768px) {
+  .cutoff-card {
+    padding: 14px;
+  }
+
+  .month-label {
+    flex: 1;
+  }
+
+  .expense-item {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .expense-row {
+    flex-basis: 100%;
+  }
+
+  .expense-amount {
+    padding-left: 23px;
+  }
+
+  .expense-actions {
+    margin-left: auto;
+  }
+
+  .expense-actions button {
+    padding: 6px 12px;
+    font-size: 0.8rem;
   }
 }

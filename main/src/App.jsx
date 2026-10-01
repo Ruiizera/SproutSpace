@@ -7,6 +7,8 @@ import Dashboard from './components/dashboard/Dashboard'
 import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
+import ExpenseTracker from './features/expenses/ExpenseTracker'
+import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
   id: row.id,
@@ -60,6 +62,7 @@ function App() {
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [accounts, setAccounts] = useState([])
+  const [expenses, setExpenses] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -89,10 +92,11 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult] = await Promise.all([
+      const [accountsResult, tasksResult, notesResult, expensesResult] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
-        supabase.from('notes').select('*').order('created_at')
+        supabase.from('notes').select('*').order('created_at'),
+        supabase.from('expenses').select('*').order('created_at')
       ])
 
       if (cancelled) return
@@ -106,6 +110,12 @@ function App() {
       setAccounts(accountsResult.data.map(toAccount))
       setTasks(tasksResult.data)
       setNotes(notesResult.data)
+
+      if (expensesResult.error) {
+        setSyncError(expensesResult.error.message)
+        return
+      }
+      setExpenses(expensesResult.data)
     }
 
     loadData()
@@ -217,9 +227,45 @@ function App() {
     setAccounts(current => current.filter(account => account.id !== id))
   }
 
+  // Expense Handlers
+  const handleAddExpenses = async (newExpenses) => {
+    const { data, error } = await supabase
+      .from('expenses')
+      .insert(newExpenses)
+      .select()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setExpenses(current => [...current, ...data])
+    return true
+  }
+
+  const updateExpense = async (id, changes) => {
+    const { data, error } = await supabase
+      .from('expenses')
+      .update(changes)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setExpenses(current => current.map(expense => expense.id === id ? data : expense))
+    return true
+  }
+
+  const deleteExpense = async (id) => {
+    const { error } = await supabase.from('expenses').delete().eq('id', id)
+    if (error) return reportError(error)
+    setExpenses(current => current.filter(expense => expense.id !== id))
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     setAccounts([])
+    setExpenses([])
     setTasks([])
     setNotes([])
     setSyncError('')
@@ -254,6 +300,7 @@ function App() {
   const completedTasks = tasks.filter(t => t.completed).length
   const pendingTasks = totalTasks - completedTasks
   const remainingBalance = accounts.reduce((sum, account) => sum + Number(account.amount || 0), 0)
+  const expensesLeftToPay = leftToPay(inMonth(expenses, toMonthKey(new Date())))
 
   return (
     <WorkspaceLayout
@@ -276,6 +323,7 @@ function App() {
           pendingTasks={pendingTasks}
           notesCount={notes.length}
           remainingBalance={remainingBalance}
+          expensesLeftToPay={expensesLeftToPay}
         />
       )}
 
@@ -303,6 +351,15 @@ function App() {
           onSaveAccount={handleSaveAccount}
           onDeleteAccount={deleteAccount}
           totalBalance={remainingBalance}
+        />
+      )}
+
+      {activeTab === 'Expenses' && (
+        <ExpenseTracker
+          expenses={expenses}
+          onAddExpenses={handleAddExpenses}
+          onUpdateExpense={updateExpense}
+          onDeleteExpense={deleteExpense}
         />
       )}
     </WorkspaceLayout>
