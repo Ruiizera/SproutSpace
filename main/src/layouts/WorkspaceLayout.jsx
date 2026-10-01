@@ -1,3 +1,5 @@
+import { version } from '../../package.json'
+
 const TABS = [
   { id: 'Dashboard', label: 'Dashboard' },
   { id: 'Tasks', label: 'Tasks' },
@@ -10,7 +12,9 @@ export default function WorkspaceLayout({ activeTab, setActiveTab, userEmail, on
   return (
     <div className="app-container">
       <aside className="sidebar">
-        <h2>Sprout Space 🌱</h2>
+        <h2>
+          Sprout Space 🌱 <span className="app-version"> {version}</span>
+        </h2>
         <nav>
           <ul>
             {TABS.map(tab => (
