@@ -1,8 +1,9 @@
 import './App.css'
 import { useState, useEffect } from 'react'
-import { supabase } from './lib/supabase'
+import { supabase, openedFromRecoveryLink } from './lib/supabase'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
 import SignIn from './components/auth/SignIn'
+import SetPassword from './components/auth/SetPassword'
 import Dashboard from './components/dashboard/Dashboard'
 import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
@@ -57,6 +58,7 @@ function App() {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(false)
+  const [recoveringPassword, setRecoveringPassword] = useState(openedFromRecoveryLink)
   const [syncError, setSyncError] = useState('')
 
   const [tasks, setTasks] = useState([])
@@ -72,8 +74,9 @@ function App() {
       setAuthReady(true)
     })
 
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
+      if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
     })
 
     return () => data.subscription.unsubscribe()
@@ -294,6 +297,10 @@ function App() {
 
   if (!session) {
     return <SignIn />
+  }
+
+  if (recoveringPassword) {
+    return <SetPassword onDone={() => setRecoveringPassword(false)} />
   }
 
   const totalTasks = tasks.length
