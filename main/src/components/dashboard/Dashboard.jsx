@@ -1,4 +1,4 @@
-export default function Dashboard({ totalTasks, completedTasks, pendingTasks, notesCount, remainingBalance }) {
+export default function Dashboard({ totalTasks, completedTasks, pendingTasks, notesCount, remainingBalance, expensesLeftToPay }) {
   return (
     <div className="dashboard-view">
       <h2>Dashboard View 🌟</h2>
@@ -22,6 +22,10 @@ export default function Dashboard({ totalTasks, completedTasks, pendingTasks, no
           <div className="stat-card">
             <span className="stat-label">Saved Notes</span>
             <span className="stat-value">{notesCount}</span>
+          </div>
+          <div className="stat-card wide">
+            <span className="stat-label">Left to pay this month</span>
+            <span className="stat-value warning">₱{expensesLeftToPay.toLocaleString()}</span>
           </div>
           <div className="stat-card highlight">
             <span className="stat-label">Total in accounts</span>
