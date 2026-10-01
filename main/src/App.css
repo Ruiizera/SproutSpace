@@ -58,6 +58,19 @@ body {
   color: #ffffff;
 }
 
+.app-version {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  background-color: #1e2029;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .sidebar ul {
   list-style: none;
 }
