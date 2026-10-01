@@ -1,3 +1,10 @@
+const TABS = [
+  { id: 'Dashboard', label: 'Dashboard' },
+  { id: 'Tasks', label: 'Tasks' },
+  { id: 'Notes', label: 'Notes' },
+  { id: 'Budget', label: 'Budget Tracker' }
+]
+
 export default function WorkspaceLayout({ activeTab, setActiveTab, userEmail, onSignOut, children }) {
   return (
     <div className="app-container">
@@ -5,10 +12,15 @@ export default function WorkspaceLayout({ activeTab, setActiveTab, userEmail, on
         <h2>Sprout Space 🌱</h2>
         <nav>
           <ul>
-            <li onClick={() => setActiveTab('Dashboard')}>Dashboard</li>
-            <li onClick={() => setActiveTab('Tasks')}>Tasks</li>
-            <li onClick={() => setActiveTab('Notes')}>Notes</li>
-            <li onClick={() => setActiveTab('Budget')}>Budget Tracker</li>
+            {TABS.map(tab => (
+              <li
+                key={tab.id}
+                className={activeTab === tab.id ? 'active' : ''}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </li>
+            ))}
           </ul>
         </nav>
         {onSignOut && (

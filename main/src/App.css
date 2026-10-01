@@ -83,6 +83,7 @@ body {
 
 .main-content {
   flex: 1;
+  min-width: 0;
   padding: 36px;
   background-color: #0f1015; 
 }
@@ -138,6 +139,7 @@ input[type="number"],
 textarea,
 select {
   flex: 1;
+  min-width: 0;
   padding: 12px 16px;
   border: 1px solid #334155;
   border-radius: 12px;
@@ -498,7 +500,7 @@ li {
 
 .account-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -571,6 +573,135 @@ li {
   padding: 4px 10px;
   font-size: 0.75rem;
   border-radius: 8px;
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "brand account"
+      "nav nav";
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 16px;
+    border-right: none;
+    border-bottom: 1px solid #282b3a;
+  }
+
+  .sidebar h2 {
+    grid-area: brand;
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .sidebar nav {
+    grid-area: nav;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sidebar ul {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sidebar li {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .sidebar-account {
+    grid-area: account;
+    margin: 0;
+    padding: 0;
+    border-top: none;
+  }
+
+  .sidebar-email {
+    display: none;
+  }
+
+  .sign-out-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+
+  .main-content {
+    padding: 16px;
+  }
+
+  .header h1 {
+    font-size: 1.4rem;
+    margin-bottom: 14px;
+  }
+
+  .content-area {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .content-area h2 {
+    font-size: 1.2rem;
+  }
+
+  .task-form {
+    flex-wrap: wrap;
+  }
+
+  .task-form input[type="text"] {
+    flex-basis: 100%;
+  }
+
+  li {
+    padding: 12px;
+  }
+
+  .overview-container {
+    padding: 16px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+  }
+
+  .stat-card.highlight {
+    grid-column: 1 / -1;
+  }
+
+  .budget-total {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+
+  .budget-total-value {
+    font-size: 1.3rem;
+  }
 }
 
 @media (max-width: 640px) {
@@ -788,5 +919,29 @@ li {
   .notes-header {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .notes-header input[type="text"] {
+    flex: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .notes-card-actions button {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+
+  .notes-card-actions .notes-pin-btn {
+    padding: 6px 8px;
+  }
+
+  .notes-modal-backdrop {
+    padding: 12px;
+  }
+
+  .notes-modal {
+    max-height: calc(100dvh - 24px);
+    padding: 14px 16px;
   }
 }
