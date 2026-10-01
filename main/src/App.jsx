@@ -59,7 +59,6 @@ function App() {
 
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
-  const [newNote, setNewNote] = useState('')
   const [accounts, setAccounts] = useState([])
 
   useEffect(() => {
@@ -152,17 +151,33 @@ function App() {
   }
 
   // Note Handlers
-  const handleAddNote = async (e) => {
-    e.preventDefault()
-    if (!newNote.trim()) return
+  const handleAddNote = async ({ title, text }) => {
     const { data, error } = await supabase
       .from('notes')
-      .insert({ text: newNote })
+      .insert({ title, text })
       .select()
       .single()
-    if (error) return reportError(error)
+    if (error) {
+      reportError(error)
+      return false
+    }
     setNotes(current => [...current, data])
-    setNewNote('')
+    return true
+  }
+
+  const updateNote = async (id, { title, text }) => {
+    const { data, error } = await supabase
+      .from('notes')
+      .update({ title, text })
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setNotes(current => current.map(note => note.id === id ? data : note))
+    return true
   }
 
   const deleteNote = async (id) => {
@@ -276,9 +291,8 @@ function App() {
       {activeTab === 'Notes' && (
         <Notes
           notes={notes}
-          newNote={newNote}
-          setNewNote={setNewNote}
           handleAddNote={handleAddNote}
+          updateNote={updateNote}
           deleteNote={deleteNote}
         />
       )}
