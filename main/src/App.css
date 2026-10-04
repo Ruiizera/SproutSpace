@@ -150,6 +150,7 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+input[type="date"],
 textarea,
 select {
   flex: 1;
@@ -177,10 +178,15 @@ textarea::placeholder {
   color: #71717a;
 }
 
+input[type="date"] {
+  color-scheme: dark;
+}
+
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="password"]:focus,
 input[type="number"]:focus,
+input[type="date"]:focus,
 textarea:focus,
 select:focus {
   border-color: #c084fc;
@@ -1136,9 +1142,22 @@ li {
   cursor: pointer;
 }
 
+.expense-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
 .expense-name {
   color: #f4f4f5;
   word-break: break-word;
+}
+
+.expense-due {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  line-height: 1.2;
 }
 
 .expense-amount {
@@ -1169,6 +1188,10 @@ li {
   text-decoration: line-through;
 }
 
+.expense-item.is-paid .expense-due {
+  color: #52525b;
+}
+
 .expense-form {
   flex-wrap: wrap;
   gap: 8px;
@@ -1177,6 +1200,10 @@ li {
 
 .expense-form input[type="text"] {
   flex-basis: 100%;
+}
+
+.expense-form input[type="date"] {
+  flex: 0 1 170px;
 }
 
 @media (max-width: 768px) {

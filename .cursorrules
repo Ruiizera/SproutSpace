@@ -19,3 +19,8 @@
 - Dark theme only. Styles live in `main/src/App.css` as classes. Palette: page/cards `#161821`, inputs `#1e2029`, borders `#282b3a`/`#334155`, accent `#c084fc` (hover `#a855f7`), muted text `#94a3b8`, error `#f87171`.
 - Do not use the pastel variables in `assets/styles/theme.css` or add pastel inline styles. Inline styles are OK only for dynamic values (e.g. task priority colours).
 - Keep components small and in `src/components/` or `src/features/<feature>/`.
+
+## 5. Terminal & Execution Rules
+- DO NOT automatically run the development server (`npm run dev`, `vite`, `npm start`, etc.) in the terminal when using the Agent or generating code.
+- Only run build/type-check scripts (`npm run build`, `npx tsc`, `npm run lint`) if explicitly requested by the user to test for compilation errors.
+- Allow the user to manually control and run the application server in their own terminal.

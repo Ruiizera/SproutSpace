@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CUTOFFS,
   toMonthKey,
@@ -6,6 +6,8 @@ import {
   shiftMonth,
   cutoffDay,
   dueDateFor,
+  isValidDueDate,
+  formatDueDate,
   cutoffOf,
   inMonth,
   sumAmounts,
@@ -20,19 +22,25 @@ function ExpenseItem({ expense, onUpdateExpense, onDeleteExpense }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
+  const [dueDate, setDueDate] = useState('')
 
   const startEdit = () => {
     setName(expense.name)
     setAmount(String(expense.amount))
+    setDueDate(expense.due_date.slice(0, 10))
     setEditing(true)
   }
 
   const handleSave = async (event) => {
     event.preventDefault()
     const value = parseFloat(amount)
-    if (!name.trim() || Number.isNaN(value)) return
+    if (!name.trim() || Number.isNaN(value) || !isValidDueDate(dueDate)) return
 
-    const saved = await onUpdateExpense(expense.id, { name: name.trim(), amount: value })
+    const saved = await onUpdateExpense(expense.id, {
+      name: name.trim(),
+      amount: value,
+      due_date: dueDate
+    })
     if (saved) setEditing(false)
   }
 
@@ -60,6 +68,13 @@ function ExpenseItem({ expense, onUpdateExpense, onDeleteExpense }) {
             onChange={(event) => setAmount(event.target.value)}
             aria-label="Amount"
           />
+          <input
+            type="date"
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+            aria-label="Due date"
+            required
+          />
           <button type="submit">Save</button>
           <button type="button" className="account-cancel-btn" onClick={() => setEditing(false)}>
             Cancel
@@ -77,7 +92,10 @@ function ExpenseItem({ expense, onUpdateExpense, onDeleteExpense }) {
           checked={expense.paid}
           onChange={() => onUpdateExpense(expense.id, { paid: !expense.paid })}
         />
-        <span className="expense-name">{expense.name}</span>
+        <span className="expense-copy">
+          <span className="expense-name">{expense.name}</span>
+          <span className="expense-due">Due {formatDueDate(expense.due_date)}</span>
+        </span>
       </label>
       <span className="expense-amount">{formatPeso(expense.amount)}</span>
       <div className="expense-actions">
@@ -100,6 +118,11 @@ function ExpenseItem({ expense, onUpdateExpense, onDeleteExpense }) {
 function CutoffCard({ monthKey, cutoff, expenses, onAddExpenses, onUpdateExpense, onDeleteExpense }) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
+  const [dueDate, setDueDate] = useState(() => dueDateFor(monthKey, cutoff))
+
+  useEffect(() => {
+    setDueDate(dueDateFor(monthKey, cutoff))
+  }, [monthKey, cutoff])
 
   const { year, monthIndex } = parseMonthKey(monthKey)
   const dateLabel = new Date(year, monthIndex, cutoffDay(monthKey, cutoff)).toLocaleDateString(undefined, {
@@ -110,16 +133,17 @@ function CutoffCard({ monthKey, cutoff, expenses, onAddExpenses, onUpdateExpense
   const handleSubmit = async (event) => {
     event.preventDefault()
     const value = parseFloat(amount)
-    if (!name.trim() || Number.isNaN(value)) return
+    if (!name.trim() || Number.isNaN(value) || !isValidDueDate(dueDate)) return
 
     const saved = await onAddExpenses([{
       name: name.trim(),
       amount: value,
-      due_date: dueDateFor(monthKey, cutoff)
+      due_date: dueDate
     }])
     if (saved) {
       setName('')
       setAmount('')
+      setDueDate(dueDateFor(monthKey, cutoff))
     }
   }
 
@@ -166,6 +190,13 @@ function CutoffCard({ monthKey, cutoff, expenses, onAddExpenses, onUpdateExpense
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
           placeholder="Amount"
+        />
+        <input
+          type="date"
+          value={dueDate}
+          onChange={(event) => setDueDate(event.target.value)}
+          aria-label="Due date"
+          required
         />
         <button type="submit">Add</button>
       </form>
