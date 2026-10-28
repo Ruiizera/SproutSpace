@@ -9,6 +9,7 @@ import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 import ExpenseTracker from './features/expenses/ExpenseTracker'
+import Links from './features/links/Links'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -65,6 +66,8 @@ function App() {
   const [notes, setNotes] = useState([])
   const [accounts, setAccounts] = useState([])
   const [expenses, setExpenses] = useState([])
+  const [links, setLinks] = useState([])
+  const [linkCategories, setLinkCategories] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -95,11 +98,13 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult, expensesResult] = await Promise.all([
+      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
         supabase.from('notes').select('*').order('created_at'),
-        supabase.from('expenses').select('*').order('created_at')
+        supabase.from('expenses').select('*').order('created_at'),
+        supabase.from('link_categories').select('*').order('name'),
+        supabase.from('links').select('*').order('created_at', { ascending: false })
       ])
 
       if (cancelled) return
@@ -116,9 +121,18 @@ function App() {
 
       if (expensesResult.error) {
         setSyncError(expensesResult.error.message)
-        return
+      } else {
+        setExpenses(expensesResult.data)
       }
-      setExpenses(expensesResult.data)
+
+      if (categoriesResult.error || linksResult.error) {
+        if (!expensesResult.error) {
+          setSyncError((categoriesResult.error || linksResult.error).message)
+        }
+      } else {
+        setLinkCategories(categoriesResult.data)
+        setLinks(linksResult.data)
+      }
     }
 
     loadData()
@@ -265,12 +279,72 @@ function App() {
     setExpenses(current => current.filter(expense => expense.id !== id))
   }
 
+  const handleAddLink = async (link) => {
+    const { data, error } = await supabase
+      .from('links')
+      .insert(link)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinks(current => [data, ...current])
+    return true
+  }
+
+  const updateLink = async (id, changes) => {
+    const { data, error } = await supabase
+      .from('links')
+      .update(changes)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinks(current => current.map(link => link.id === id ? data : link))
+    return true
+  }
+
+  const deleteLink = async (id) => {
+    const { error } = await supabase.from('links').delete().eq('id', id)
+    if (error) return reportError(error)
+    setLinks(current => current.filter(link => link.id !== id))
+  }
+
+  const handleAddCategory = async (name) => {
+    const { data, error } = await supabase
+      .from('link_categories')
+      .insert({ name })
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinkCategories(current => [...current, data].sort((a, b) => a.name.localeCompare(b.name)))
+    return true
+  }
+
+  const deleteCategory = async (id) => {
+    const { error } = await supabase.from('link_categories').delete().eq('id', id)
+    if (error) return reportError(error)
+    setLinkCategories(current => current.filter(category => category.id !== id))
+    setLinks(current => current.map(link =>
+      link.category_id === id ? { ...link, category_id: null } : link
+    ))
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     setAccounts([])
     setExpenses([])
     setTasks([])
     setNotes([])
+    setLinks([])
+    setLinkCategories([])
     setSyncError('')
   }
 
@@ -349,6 +423,18 @@ function App() {
           handleAddNote={handleAddNote}
           updateNote={updateNote}
           deleteNote={deleteNote}
+        />
+      )}
+
+      {activeTab === 'Links' && (
+        <Links
+          links={links}
+          categories={linkCategories}
+          onAddLink={handleAddLink}
+          onUpdateLink={updateLink}
+          onDeleteLink={deleteLink}
+          onAddCategory={handleAddCategory}
+          onDeleteCategory={deleteCategory}
         />
       )}
 
