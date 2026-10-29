@@ -9,6 +9,7 @@ import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 import ExpenseTracker from './features/expenses/ExpenseTracker'
+import HabitTracker from './features/habits/HabitTracker'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -65,6 +66,11 @@ function App() {
   const [notes, setNotes] = useState([])
   const [accounts, setAccounts] = useState([])
   const [expenses, setExpenses] = useState([])
+  const [habits, setHabits] = useState([])
+  const [habitLogs, setHabitLogs] = useState([])
+  const [moods, setMoods] = useState([])
+  const [moodLogs, setMoodLogs] = useState([])
+  const [sleepLogs, setSleepLogs] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -95,11 +101,26 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult, expensesResult] = await Promise.all([
+      const [
+        accountsResult,
+        tasksResult,
+        notesResult,
+        expensesResult,
+        habitsResult,
+        habitLogsResult,
+        moodsResult,
+        moodLogsResult,
+        sleepLogsResult
+      ] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
         supabase.from('notes').select('*').order('created_at'),
-        supabase.from('expenses').select('*').order('created_at')
+        supabase.from('expenses').select('*').order('created_at'),
+        supabase.from('habits').select('*').order('created_at'),
+        supabase.from('habit_logs').select('*'),
+        supabase.from('moods').select('*').order('created_at'),
+        supabase.from('mood_logs').select('*'),
+        supabase.from('sleep_logs').select('*')
       ])
 
       if (cancelled) return
@@ -119,6 +140,17 @@ function App() {
         return
       }
       setExpenses(expensesResult.data)
+
+      const habitError = habitsResult.error || habitLogsResult.error || moodsResult.error || moodLogsResult.error || sleepLogsResult.error
+      if (habitError) {
+        setSyncError(habitError.message)
+        return
+      }
+      setHabits(habitsResult.data)
+      setHabitLogs(habitLogsResult.data)
+      setMoods(moodsResult.data)
+      setMoodLogs(moodLogsResult.data)
+      setSleepLogs(sleepLogsResult.data)
     }
 
     loadData()
@@ -265,12 +297,151 @@ function App() {
     setExpenses(current => current.filter(expense => expense.id !== id))
   }
 
+  const duplicateMessage = (error) =>
+    error.code === '23505' ? { message: 'That name is already on the tracker.' } : error
+
+  const handleAddHabit = async (name, color) => {
+    const { data, error } = await supabase
+      .from('habits')
+      .insert({ name, color })
+      .select()
+      .single()
+    if (error) {
+      reportError(duplicateMessage(error))
+      return false
+    }
+    setHabits(current => [...current, data])
+    return true
+  }
+
+  const deleteHabit = async (id) => {
+    const { error } = await supabase.from('habits').delete().eq('id', id)
+    if (error) return reportError(error)
+    setHabits(current => current.filter(habit => habit.id !== id))
+    setHabitLogs(current => current.filter(log => log.habit_id !== id))
+  }
+
+  const toggleHabit = async (habitId, logDate) => {
+    const existing = habitLogs.find(log => log.habit_id === habitId && String(log.log_date).slice(0, 10) === logDate)
+    if (existing) {
+      const { error } = await supabase.from('habit_logs').delete().eq('id', existing.id)
+      if (error) return reportError(error)
+      setHabitLogs(current => current.filter(log => log.id !== existing.id))
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('habit_logs')
+      .insert({ habit_id: habitId, log_date: logDate })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setHabitLogs(current => [...current, data])
+  }
+
+  const handleAddMood = async (name, color) => {
+    const { data, error } = await supabase
+      .from('moods')
+      .insert({ name, color })
+      .select()
+      .single()
+    if (error) {
+      reportError(duplicateMessage(error))
+      return false
+    }
+    setMoods(current => [...current, data])
+    return true
+  }
+
+  const deleteMood = async (id) => {
+    const { error } = await supabase.from('moods').delete().eq('id', id)
+    if (error) return reportError(error)
+    setMoods(current => current.filter(mood => mood.id !== id))
+    setMoodLogs(current => current.filter(log => log.mood_id !== id))
+  }
+
+  const setMoodForDate = async (moodId, logDate) => {
+    const existing = moodLogs.find(log => String(log.log_date).slice(0, 10) === logDate)
+    if (existing?.mood_id === moodId) {
+      const { error } = await supabase.from('mood_logs').delete().eq('id', existing.id)
+      if (error) return reportError(error)
+      setMoodLogs(current => current.filter(log => log.id !== existing.id))
+      return
+    }
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from('mood_logs')
+        .update({ mood_id: moodId })
+        .eq('id', existing.id)
+        .select()
+        .single()
+      if (error) return reportError(error)
+      setMoodLogs(current => current.map(log => log.id === existing.id ? data : log))
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('mood_logs')
+      .insert({ mood_id: moodId, log_date: logDate })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setMoodLogs(current => [...current, data])
+  }
+
+  const setSleepHours = async (logDate, hours) => {
+    const existing = sleepLogs.find(log => String(log.log_date).slice(0, 10) === logDate)
+    if (hours == null) {
+      if (!existing) return true
+      const { error } = await supabase.from('sleep_logs').delete().eq('id', existing.id)
+      if (error) {
+        reportError(error)
+        return false
+      }
+      setSleepLogs(current => current.filter(log => log.id !== existing.id))
+      return true
+    }
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from('sleep_logs')
+        .update({ hours })
+        .eq('id', existing.id)
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      setSleepLogs(current => current.map(log => log.id === existing.id ? data : log))
+      return true
+    }
+
+    const { data, error } = await supabase
+      .from('sleep_logs')
+      .insert({ log_date: logDate, hours })
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setSleepLogs(current => [...current, data])
+    return true
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     setAccounts([])
     setExpenses([])
     setTasks([])
     setNotes([])
+    setHabits([])
+    setHabitLogs([])
+    setMoods([])
+    setMoodLogs([])
+    setSleepLogs([])
     setSyncError('')
   }
 
@@ -367,6 +538,23 @@ function App() {
           onAddExpenses={handleAddExpenses}
           onUpdateExpense={updateExpense}
           onDeleteExpense={deleteExpense}
+        />
+      )}
+
+      {activeTab === 'Habits' && (
+        <HabitTracker
+          habits={habits}
+          habitLogs={habitLogs}
+          moods={moods}
+          moodLogs={moodLogs}
+          sleepLogs={sleepLogs}
+          onAddHabit={handleAddHabit}
+          onDeleteHabit={deleteHabit}
+          onToggleHabit={toggleHabit}
+          onAddMood={handleAddMood}
+          onDeleteMood={deleteMood}
+          onSetMood={setMoodForDate}
+          onSetSleep={setSleepHours}
         />
       )}
     </WorkspaceLayout>

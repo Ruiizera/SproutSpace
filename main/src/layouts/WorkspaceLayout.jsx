@@ -5,7 +5,8 @@ const TABS = [
   { id: 'Tasks', label: 'Tasks' },
   { id: 'Notes', label: 'Notes' },
   { id: 'Budget', label: 'Budget Tracker' },
-  { id: 'Expenses', label: 'Expenses' }
+  { id: 'Expenses', label: 'Expenses' },
+  { id: 'Habits', label: 'Habit Tracker' }
 ]
 
 export default function WorkspaceLayout({ activeTab, setActiveTab, userEmail, onSignOut, children }) {
