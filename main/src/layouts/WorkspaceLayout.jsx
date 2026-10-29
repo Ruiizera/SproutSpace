@@ -4,6 +4,7 @@ const TABS = [
   { id: 'Dashboard', label: 'Dashboard' },
   { id: 'Tasks', label: 'Tasks' },
   { id: 'Notes', label: 'Notes' },
+  { id: 'Links', label: 'Link Garden' },
   { id: 'Budget', label: 'Budget Tracker' },
   { id: 'Expenses', label: 'Expenses' }
 ]
