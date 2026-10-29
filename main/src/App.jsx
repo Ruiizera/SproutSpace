@@ -10,6 +10,7 @@ import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 import ExpenseTracker from './features/expenses/ExpenseTracker'
 import Links from './features/links/Links'
+import Schedule from './features/schedule/Schedule'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -68,6 +69,7 @@ function App() {
   const [expenses, setExpenses] = useState([])
   const [links, setLinks] = useState([])
   const [linkCategories, setLinkCategories] = useState([])
+  const [scheduleBlocks, setScheduleBlocks] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -98,13 +100,14 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult] = await Promise.all([
+      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult, scheduleResult] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
         supabase.from('notes').select('*').order('created_at'),
         supabase.from('expenses').select('*').order('created_at'),
         supabase.from('link_categories').select('*').order('name'),
-        supabase.from('links').select('*').order('created_at', { ascending: false })
+        supabase.from('links').select('*').order('created_at', { ascending: false }),
+        supabase.from('schedule_blocks').select('*').order('day').order('start_time')
       ])
 
       if (cancelled) return
@@ -132,6 +135,17 @@ function App() {
       } else {
         setLinkCategories(categoriesResult.data)
         setLinks(linksResult.data)
+      }
+
+      if (scheduleResult.error) {
+        const message = /schedule_blocks/i.test(scheduleResult.error.message)
+          ? 'The schedule table is not set up yet. Run main/supabase/schedule.sql in the Supabase SQL editor, then refresh.'
+          : scheduleResult.error.message
+        if (!expensesResult.error && !categoriesResult.error && !linksResult.error) {
+          setSyncError(message)
+        }
+      } else {
+        setScheduleBlocks(scheduleResult.data)
       }
     }
 
@@ -314,6 +328,41 @@ function App() {
     setLinks(current => current.filter(link => link.id !== id))
   }
 
+  const handleAddBlock = async (block) => {
+    const { data, error } = await supabase
+      .from('schedule_blocks')
+      .insert(block)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setScheduleBlocks(current => [...current, data])
+    return true
+  }
+
+  const updateBlock = async (id, changes) => {
+    const { data, error } = await supabase
+      .from('schedule_blocks')
+      .update(changes)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setScheduleBlocks(current => current.map(block => block.id === id ? data : block))
+    return true
+  }
+
+  const deleteBlock = async (id) => {
+    const { error } = await supabase.from('schedule_blocks').delete().eq('id', id)
+    if (error) return reportError(error)
+    setScheduleBlocks(current => current.filter(block => block.id !== id))
+  }
+
   const handleAddCategory = async (name) => {
     const { data, error } = await supabase
       .from('link_categories')
@@ -345,6 +394,7 @@ function App() {
     setNotes([])
     setLinks([])
     setLinkCategories([])
+    setScheduleBlocks([])
     setSyncError('')
   }
 
@@ -382,6 +432,7 @@ function App() {
   const pendingTasks = totalTasks - completedTasks
   const remainingBalance = accounts.reduce((sum, account) => sum + Number(account.amount || 0), 0)
   const expensesLeftToPay = leftToPay(inMonth(expenses, toMonthKey(new Date())))
+  const plannedToday = scheduleBlocks.filter(block => block.day === (new Date().getDay() + 6) % 7).length
 
   return (
     <WorkspaceLayout
@@ -405,6 +456,16 @@ function App() {
           notesCount={notes.length}
           remainingBalance={remainingBalance}
           expensesLeftToPay={expensesLeftToPay}
+          plannedToday={plannedToday}
+        />
+      )}
+
+      {activeTab === 'Schedule' && (
+        <Schedule
+          blocks={scheduleBlocks}
+          onAddBlock={handleAddBlock}
+          onUpdateBlock={updateBlock}
+          onDeleteBlock={deleteBlock}
         />
       )}
 
