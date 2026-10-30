@@ -3,7 +3,9 @@ import { version } from '../../package.json'
 const TABS = [
   { id: 'Dashboard', label: 'Dashboard' },
   { id: 'Tasks', label: 'Tasks' },
+  { id: 'Schedule', label: 'Schedule' },
   { id: 'Notes', label: 'Notes' },
+  { id: 'Links', label: 'Link Garden' },
   { id: 'Budget', label: 'Budget Tracker' },
   { id: 'Expenses', label: 'Expenses' }
 ]
