@@ -28,6 +28,18 @@ const toAccountRow = (account) => ({
   amount: account.amount
 })
 
+const toEntry = (row) => ({
+  id: row.id,
+  accountId: row.account_id,
+  accountName: row.account_name,
+  accountDescription: row.account_description || '',
+  amount: Number(row.amount),
+  createdAt: row.created_at
+})
+
+const historyTableSetup =
+  'Run main/supabase/account_entries.sql in the Supabase SQL editor, then refresh.'
+
 // Uploads anything saved in this browser before cloud sync existed, then clears it.
 // Shared promise so React StrictMode's double effect run doesn't insert twice.
 let localImport = null
@@ -66,6 +78,7 @@ function App() {
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [accounts, setAccounts] = useState([])
+  const [accountEntries, setAccountEntries] = useState([])
   const [expenses, setExpenses] = useState([])
   const [links, setLinks] = useState([])
   const [linkCategories, setLinkCategories] = useState([])
@@ -100,14 +113,15 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult, scheduleResult] = await Promise.all([
+      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult, scheduleResult, entriesResult] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
         supabase.from('notes').select('*').order('created_at'),
         supabase.from('expenses').select('*').order('created_at'),
         supabase.from('link_categories').select('*').order('name'),
         supabase.from('links').select('*').order('created_at', { ascending: false }),
-        supabase.from('schedule_blocks').select('*').order('day').order('start_time')
+        supabase.from('schedule_blocks').select('*').order('day').order('start_time'),
+        supabase.from('account_entries').select('*').order('created_at', { ascending: false })
       ])
 
       if (cancelled) return
@@ -146,6 +160,17 @@ function App() {
         }
       } else {
         setScheduleBlocks(scheduleResult.data)
+      }
+
+      if (entriesResult.error) {
+        const message = /account_entries/i.test(entriesResult.error.message)
+          ? `The account history table is not set up yet. ${historyTableSetup}`
+          : entriesResult.error.message
+        const alreadyReported = expensesResult.error || categoriesResult.error
+          || linksResult.error || scheduleResult.error
+        if (!alreadyReported) setSyncError(message)
+      } else {
+        setAccountEntries(entriesResult.data.map(toEntry))
       }
     }
 
@@ -236,11 +261,14 @@ function App() {
         .eq('id', account.id)
         .select()
         .single()
-      if (error) return reportError(error)
+      if (error) {
+        reportError(error)
+        return false
+      }
       setAccounts(current => current.map(item =>
         item.id === account.id ? toAccount(data) : item
       ))
-      return
+      return true
     }
 
     const { data, error } = await supabase
@@ -248,14 +276,94 @@ function App() {
       .insert(toAccountRow(account))
       .select()
       .single()
-    if (error) return reportError(error)
+    if (error) {
+      reportError(error)
+      return false
+    }
     setAccounts(current => [...current, toAccount(data)])
+    return true
   }
 
   const deleteAccount = async (id) => {
     const { error } = await supabase.from('accounts').delete().eq('id', id)
     if (error) return reportError(error)
     setAccounts(current => current.filter(account => account.id !== id))
+  }
+
+  // Adds money onto an account and records it. Editing a balance does not come through here.
+  const handleAddAmount = async ({ accountId, name, description, imageDataUrl, amount }) => {
+    const value = Math.round(Number(amount) * 100) / 100
+    if (!Number.isFinite(value) || value <= 0) {
+      reportError({ message: 'Enter an amount greater than zero.' })
+      return false
+    }
+
+    let savedAccount
+
+    if (accountId) {
+      const existing = accounts.find(item => item.id === accountId)
+      if (!existing) {
+        reportError({ message: 'Choose an account that is still on your list.' })
+        return false
+      }
+      const nextAmount = Math.round((Number(existing.amount) + value) * 100) / 100
+      const { data, error } = await supabase
+        .from('accounts')
+        .update({ amount: nextAmount })
+        .eq('id', accountId)
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      savedAccount = toAccount(data)
+      setAccounts(current => current.map(item => item.id === savedAccount.id ? savedAccount : item))
+    } else {
+      const accountName = (name || '').trim()
+      if (!accountName) {
+        reportError({ message: 'Enter a name for the new account.' })
+        return false
+      }
+      const { data, error } = await supabase
+        .from('accounts')
+        .insert({
+          name: accountName,
+          description: (description || '').trim(),
+          image_data_url: imageDataUrl || '',
+          amount: value
+        })
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      savedAccount = toAccount(data)
+      setAccounts(current => [...current, savedAccount])
+    }
+
+    const { data: entry, error: entryError } = await supabase
+      .from('account_entries')
+      .insert({
+        account_id: savedAccount.id,
+        account_name: savedAccount.name,
+        account_description: savedAccount.description || '',
+        amount: value
+      })
+      .select()
+      .single()
+
+    if (entryError) {
+      const message = /account_entries/i.test(entryError.message)
+        ? `The amount was saved on the account, but history is not set up yet. ${historyTableSetup}`
+        : `The amount was saved on the account, but it could not be added to history. ${entryError.message}`
+      reportError({ message })
+      return true
+    }
+
+    setAccountEntries(current => [toEntry(entry), ...current])
+    return true
   }
 
   // Expense Handlers
@@ -389,6 +497,7 @@ function App() {
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     setAccounts([])
+    setAccountEntries([])
     setExpenses([])
     setTasks([])
     setNotes([])
@@ -502,7 +611,9 @@ function App() {
       {activeTab === 'Budget' && (
         <BudgetTracker
           accounts={accounts}
+          entries={accountEntries}
           onSaveAccount={handleSaveAccount}
+          onAddAmount={handleAddAmount}
           onDeleteAccount={deleteAccount}
           totalBalance={remainingBalance}
         />
