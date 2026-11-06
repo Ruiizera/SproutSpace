@@ -12,6 +12,7 @@ import ExpenseTracker from './features/expenses/ExpenseTracker'
 import HabitTracker from './features/habits/HabitTracker'
 import Links from './features/links/Links'
 import Schedule from './features/schedule/Schedule'
+import PinLock from './features/privacy/PinLock'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -89,6 +90,8 @@ function App() {
   const [links, setLinks] = useState([])
   const [linkCategories, setLinkCategories] = useState([])
   const [scheduleBlocks, setScheduleBlocks] = useState([])
+  const [unlockedTab, setUnlockedTab] = useState(null)
+  const [pinPromptOpen, setPinPromptOpen] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -101,12 +104,23 @@ function App() {
     const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
+      if (!newSession) {
+        setUnlockedTab(null)
+        setPinPromptOpen(false)
+      }
     })
 
     return () => data.subscription.unsubscribe()
   }, [])
 
   const userId = session?.user?.id
+  const moneyUnlocked = unlockedTab === activeTab
+
+  const selectTab = (tab) => {
+    setPinPromptOpen(false)
+    if (tab !== activeTab) setUnlockedTab(null)
+    setActiveTab(tab)
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -681,6 +695,8 @@ function App() {
     setLinkCategories([])
     setScheduleBlocks([])
     setSyncError('')
+    setUnlockedTab(null)
+    setPinPromptOpen(false)
   }
 
   if (!supabase) {
@@ -722,7 +738,7 @@ function App() {
   return (
     <WorkspaceLayout
       activeTab={activeTab}
-      setActiveTab={setActiveTab}
+      setActiveTab={selectTab}
       userEmail={session.user.email}
       onSignOut={handleSignOut}
     >
@@ -734,15 +750,33 @@ function App() {
       )}
 
       {activeTab === 'Dashboard' && (
-        <Dashboard
-          totalTasks={totalTasks}
-          completedTasks={completedTasks}
-          pendingTasks={pendingTasks}
-          notesCount={notes.length}
-          remainingBalance={remainingBalance}
-          expensesLeftToPay={expensesLeftToPay}
-          plannedToday={plannedToday}
-        />
+        <>
+          {pinPromptOpen && !moneyUnlocked && (
+            <PinLock
+              userId={userId}
+              title="Show amounts"
+              intro="Enter your PIN to see the money totals."
+              onUnlock={() => {
+                setUnlockedTab('Dashboard')
+                setPinPromptOpen(false)
+              }}
+              onCancel={() => setPinPromptOpen(false)}
+            />
+          )}
+          <Dashboard
+            totalTasks={totalTasks}
+            completedTasks={completedTasks}
+            pendingTasks={pendingTasks}
+            notesCount={notes.length}
+            remainingBalance={remainingBalance}
+            expensesLeftToPay={expensesLeftToPay}
+            plannedToday={plannedToday}
+            moneyHidden={!moneyUnlocked}
+            moneyPromptOpen={pinPromptOpen && !moneyUnlocked}
+            onShowMoney={() => setPinPromptOpen(true)}
+            onHideMoney={() => setUnlockedTab(null)}
+          />
+        </>
       )}
 
       {activeTab === 'Schedule' && (
@@ -785,23 +819,41 @@ function App() {
       )}
 
       {activeTab === 'Budget' && (
-        <BudgetTracker
-          accounts={accounts}
-          entries={accountEntries}
-          onSaveAccount={handleSaveAccount}
-          onAddAmount={handleAddAmount}
-          onDeleteAccount={deleteAccount}
-          totalBalance={remainingBalance}
-        />
+        moneyUnlocked ? (
+          <BudgetTracker
+            accounts={accounts}
+            entries={accountEntries}
+            onSaveAccount={handleSaveAccount}
+            onAddAmount={handleAddAmount}
+            onDeleteAccount={deleteAccount}
+            totalBalance={remainingBalance}
+          />
+        ) : (
+          <PinLock
+            userId={userId}
+            title="Budget is locked"
+            intro="Enter your PIN to see your accounts."
+            onUnlock={() => setUnlockedTab('Budget')}
+          />
+        )
       )}
 
       {activeTab === 'Expenses' && (
-        <ExpenseTracker
-          expenses={expenses}
-          onAddExpenses={handleAddExpenses}
-          onUpdateExpense={updateExpense}
-          onDeleteExpense={deleteExpense}
-        />
+        moneyUnlocked ? (
+          <ExpenseTracker
+            expenses={expenses}
+            onAddExpenses={handleAddExpenses}
+            onUpdateExpense={updateExpense}
+            onDeleteExpense={deleteExpense}
+          />
+        ) : (
+          <PinLock
+            userId={userId}
+            title="Expenses are locked"
+            intro="Enter your PIN to see your expenses."
+            onUnlock={() => setUnlockedTab('Expenses')}
+          />
+        )
       )}
 
       {activeTab === 'Habits' && (
