@@ -10,6 +10,8 @@ import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 import ExpenseTracker from './features/expenses/ExpenseTracker'
 import HabitTracker from './features/habits/HabitTracker'
+import Links from './features/links/Links'
+import Schedule from './features/schedule/Schedule'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -26,6 +28,18 @@ const toAccountRow = (account) => ({
   image_data_url: account.imageDataUrl,
   amount: account.amount
 })
+
+const toEntry = (row) => ({
+  id: row.id,
+  accountId: row.account_id,
+  accountName: row.account_name,
+  accountDescription: row.account_description || '',
+  amount: Number(row.amount),
+  createdAt: row.created_at
+})
+
+const historyTableSetup =
+  'Run main/supabase/account_entries.sql in the Supabase SQL editor, then refresh.'
 
 // Uploads anything saved in this browser before cloud sync existed, then clears it.
 // Shared promise so React StrictMode's double effect run doesn't insert twice.
@@ -65,12 +79,16 @@ function App() {
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [accounts, setAccounts] = useState([])
+  const [accountEntries, setAccountEntries] = useState([])
   const [expenses, setExpenses] = useState([])
   const [habits, setHabits] = useState([])
   const [habitLogs, setHabitLogs] = useState([])
   const [moods, setMoods] = useState([])
   const [moodLogs, setMoodLogs] = useState([])
   const [sleepLogs, setSleepLogs] = useState([])
+  const [links, setLinks] = useState([])
+  const [linkCategories, setLinkCategories] = useState([])
+  const [scheduleBlocks, setScheduleBlocks] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -110,7 +128,11 @@ function App() {
         habitLogsResult,
         moodsResult,
         moodLogsResult,
-        sleepLogsResult
+        sleepLogsResult,
+        categoriesResult,
+        linksResult,
+        scheduleResult,
+        entriesResult
       ] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
@@ -120,7 +142,11 @@ function App() {
         supabase.from('habit_logs').select('*'),
         supabase.from('moods').select('*').order('created_at'),
         supabase.from('mood_logs').select('*'),
-        supabase.from('sleep_logs').select('*')
+        supabase.from('sleep_logs').select('*'),
+        supabase.from('link_categories').select('*').order('name'),
+        supabase.from('links').select('*').order('created_at', { ascending: false }),
+        supabase.from('schedule_blocks').select('*').order('day').order('start_time'),
+        supabase.from('account_entries').select('*').order('created_at', { ascending: false })
       ])
 
       if (cancelled) return
@@ -137,20 +163,52 @@ function App() {
 
       if (expensesResult.error) {
         setSyncError(expensesResult.error.message)
-        return
+      } else {
+        setExpenses(expensesResult.data)
       }
-      setExpenses(expensesResult.data)
 
+      if (categoriesResult.error || linksResult.error) {
+        if (!expensesResult.error) {
+          setSyncError((categoriesResult.error || linksResult.error).message)
+        }
+      } else {
+        setLinkCategories(categoriesResult.data)
+        setLinks(linksResult.data)
+      }
+
+      if (scheduleResult.error) {
+        const message = /schedule_blocks/i.test(scheduleResult.error.message)
+          ? 'The schedule table is not set up yet. Run main/supabase/schedule.sql in the Supabase SQL editor, then refresh.'
+          : scheduleResult.error.message
+        if (!expensesResult.error && !categoriesResult.error && !linksResult.error) {
+          setSyncError(message)
+        }
+      } else {
+        setScheduleBlocks(scheduleResult.data)
+      }
+
+      if (entriesResult.error) {
+        const message = /account_entries/i.test(entriesResult.error.message)
+          ? `The account history table is not set up yet. ${historyTableSetup}`
+          : entriesResult.error.message
+        const alreadyReported = expensesResult.error || categoriesResult.error
+          || linksResult.error || scheduleResult.error
+        if (!alreadyReported) setSyncError(message)
+      } else {
+        setAccountEntries(entriesResult.data.map(toEntry))
+      }
       const habitError = habitsResult.error || habitLogsResult.error || moodsResult.error || moodLogsResult.error || sleepLogsResult.error
       if (habitError) {
-        setSyncError(habitError.message)
-        return
+        const alreadyReported = expensesResult.error || categoriesResult.error
+          || linksResult.error || scheduleResult.error || entriesResult.error
+        if (!alreadyReported) setSyncError(habitError.message)
+      } else {
+        setHabits(habitsResult.data)
+        setHabitLogs(habitLogsResult.data)
+        setMoods(moodsResult.data)
+        setMoodLogs(moodLogsResult.data)
+        setSleepLogs(sleepLogsResult.data)
       }
-      setHabits(habitsResult.data)
-      setHabitLogs(habitLogsResult.data)
-      setMoods(moodsResult.data)
-      setMoodLogs(moodLogsResult.data)
-      setSleepLogs(sleepLogsResult.data)
     }
 
     loadData()
@@ -240,11 +298,14 @@ function App() {
         .eq('id', account.id)
         .select()
         .single()
-      if (error) return reportError(error)
+      if (error) {
+        reportError(error)
+        return false
+      }
       setAccounts(current => current.map(item =>
         item.id === account.id ? toAccount(data) : item
       ))
-      return
+      return true
     }
 
     const { data, error } = await supabase
@@ -252,14 +313,94 @@ function App() {
       .insert(toAccountRow(account))
       .select()
       .single()
-    if (error) return reportError(error)
+    if (error) {
+      reportError(error)
+      return false
+    }
     setAccounts(current => [...current, toAccount(data)])
+    return true
   }
 
   const deleteAccount = async (id) => {
     const { error } = await supabase.from('accounts').delete().eq('id', id)
     if (error) return reportError(error)
     setAccounts(current => current.filter(account => account.id !== id))
+  }
+
+  // Adds money onto an account and records it. Editing a balance does not come through here.
+  const handleAddAmount = async ({ accountId, name, description, imageDataUrl, amount }) => {
+    const value = Math.round(Number(amount) * 100) / 100
+    if (!Number.isFinite(value) || value <= 0) {
+      reportError({ message: 'Enter an amount greater than zero.' })
+      return false
+    }
+
+    let savedAccount
+
+    if (accountId) {
+      const existing = accounts.find(item => item.id === accountId)
+      if (!existing) {
+        reportError({ message: 'Choose an account that is still on your list.' })
+        return false
+      }
+      const nextAmount = Math.round((Number(existing.amount) + value) * 100) / 100
+      const { data, error } = await supabase
+        .from('accounts')
+        .update({ amount: nextAmount })
+        .eq('id', accountId)
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      savedAccount = toAccount(data)
+      setAccounts(current => current.map(item => item.id === savedAccount.id ? savedAccount : item))
+    } else {
+      const accountName = (name || '').trim()
+      if (!accountName) {
+        reportError({ message: 'Enter a name for the new account.' })
+        return false
+      }
+      const { data, error } = await supabase
+        .from('accounts')
+        .insert({
+          name: accountName,
+          description: (description || '').trim(),
+          image_data_url: imageDataUrl || '',
+          amount: value
+        })
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      savedAccount = toAccount(data)
+      setAccounts(current => [...current, savedAccount])
+    }
+
+    const { data: entry, error: entryError } = await supabase
+      .from('account_entries')
+      .insert({
+        account_id: savedAccount.id,
+        account_name: savedAccount.name,
+        account_description: savedAccount.description || '',
+        amount: value
+      })
+      .select()
+      .single()
+
+    if (entryError) {
+      const message = /account_entries/i.test(entryError.message)
+        ? `The amount was saved on the account, but history is not set up yet. ${historyTableSetup}`
+        : `The amount was saved on the account, but it could not be added to history. ${entryError.message}`
+      reportError({ message })
+      return true
+    }
+
+    setAccountEntries(current => [toEntry(entry), ...current])
+    return true
   }
 
   // Expense Handlers
@@ -431,9 +572,103 @@ function App() {
     return true
   }
 
+  const handleAddLink = async (link) => {
+    const { data, error } = await supabase
+      .from('links')
+      .insert(link)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinks(current => [data, ...current])
+    return true
+  }
+
+  const updateLink = async (id, changes) => {
+    const { data, error } = await supabase
+      .from('links')
+      .update(changes)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinks(current => current.map(link => link.id === id ? data : link))
+    return true
+  }
+
+  const deleteLink = async (id) => {
+    const { error } = await supabase.from('links').delete().eq('id', id)
+    if (error) return reportError(error)
+    setLinks(current => current.filter(link => link.id !== id))
+  }
+
+  const handleAddBlock = async (block) => {
+    const { data, error } = await supabase
+      .from('schedule_blocks')
+      .insert(block)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setScheduleBlocks(current => [...current, data])
+    return true
+  }
+
+  const updateBlock = async (id, changes) => {
+    const { data, error } = await supabase
+      .from('schedule_blocks')
+      .update(changes)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setScheduleBlocks(current => current.map(block => block.id === id ? data : block))
+    return true
+  }
+
+  const deleteBlock = async (id) => {
+    const { error } = await supabase.from('schedule_blocks').delete().eq('id', id)
+    if (error) return reportError(error)
+    setScheduleBlocks(current => current.filter(block => block.id !== id))
+  }
+
+  const handleAddCategory = async (name) => {
+    const { data, error } = await supabase
+      .from('link_categories')
+      .insert({ name })
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setLinkCategories(current => [...current, data].sort((a, b) => a.name.localeCompare(b.name)))
+    return true
+  }
+
+  const deleteCategory = async (id) => {
+    const { error } = await supabase.from('link_categories').delete().eq('id', id)
+    if (error) return reportError(error)
+    setLinkCategories(current => current.filter(category => category.id !== id))
+    setLinks(current => current.map(link =>
+      link.category_id === id ? { ...link, category_id: null } : link
+    ))
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     setAccounts([])
+    setAccountEntries([])
     setExpenses([])
     setTasks([])
     setNotes([])
@@ -442,6 +677,9 @@ function App() {
     setMoods([])
     setMoodLogs([])
     setSleepLogs([])
+    setLinks([])
+    setLinkCategories([])
+    setScheduleBlocks([])
     setSyncError('')
   }
 
@@ -479,6 +717,7 @@ function App() {
   const pendingTasks = totalTasks - completedTasks
   const remainingBalance = accounts.reduce((sum, account) => sum + Number(account.amount || 0), 0)
   const expensesLeftToPay = leftToPay(inMonth(expenses, toMonthKey(new Date())))
+  const plannedToday = scheduleBlocks.filter(block => block.day === (new Date().getDay() + 6) % 7).length
 
   return (
     <WorkspaceLayout
@@ -502,6 +741,16 @@ function App() {
           notesCount={notes.length}
           remainingBalance={remainingBalance}
           expensesLeftToPay={expensesLeftToPay}
+          plannedToday={plannedToday}
+        />
+      )}
+
+      {activeTab === 'Schedule' && (
+        <Schedule
+          blocks={scheduleBlocks}
+          onAddBlock={handleAddBlock}
+          onUpdateBlock={updateBlock}
+          onDeleteBlock={deleteBlock}
         />
       )}
 
@@ -523,10 +772,24 @@ function App() {
         />
       )}
 
+      {activeTab === 'Links' && (
+        <Links
+          links={links}
+          categories={linkCategories}
+          onAddLink={handleAddLink}
+          onUpdateLink={updateLink}
+          onDeleteLink={deleteLink}
+          onAddCategory={handleAddCategory}
+          onDeleteCategory={deleteCategory}
+        />
+      )}
+
       {activeTab === 'Budget' && (
         <BudgetTracker
           accounts={accounts}
+          entries={accountEntries}
           onSaveAccount={handleSaveAccount}
+          onAddAmount={handleAddAmount}
           onDeleteAccount={deleteAccount}
           totalBalance={remainingBalance}
         />
