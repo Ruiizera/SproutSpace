@@ -1,4 +1,24 @@
-export default function Dashboard({ totalTasks, completedTasks, pendingTasks, notesCount, remainingBalance, expensesLeftToPay, plannedToday }) {
+function MoneyValue({ hidden, className, amount }) {
+  if (hidden) {
+    return <span className={`${className} is-masked`} aria-label="Hidden">₱••••</span>
+  }
+
+  return <span className={className}>₱{amount.toLocaleString()}</span>
+}
+
+export default function Dashboard({
+  totalTasks,
+  completedTasks,
+  pendingTasks,
+  notesCount,
+  remainingBalance,
+  expensesLeftToPay,
+  plannedToday,
+  moneyHidden,
+  moneyPromptOpen,
+  onShowMoney,
+  onHideMoney
+}) {
   return (
     <div className="dashboard-view">
       <h2>Dashboard View 🌟</h2>
@@ -29,13 +49,28 @@ export default function Dashboard({ totalTasks, completedTasks, pendingTasks, no
           </div>
           <div className="stat-card wide">
             <span className="stat-label">Left to pay this month</span>
-            <span className="stat-value warning">₱{expensesLeftToPay.toLocaleString()}</span>
+            <MoneyValue
+              hidden={moneyHidden}
+              className="stat-value warning"
+              amount={expensesLeftToPay}
+            />
           </div>
           <div className="stat-card highlight">
             <span className="stat-label">Total in accounts</span>
-            <span className="stat-value">₱{remainingBalance.toLocaleString()}</span>
+            <MoneyValue
+              hidden={moneyHidden}
+              className="stat-value"
+              amount={remainingBalance}
+            />
           </div>
         </div>
+        {!moneyPromptOpen && (
+          <div className="money-privacy-row">
+            <button type="button" className="pin-reveal-btn" onClick={moneyHidden ? onShowMoney : onHideMoney}>
+              {moneyHidden ? 'Show amounts' : 'Hide amounts'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

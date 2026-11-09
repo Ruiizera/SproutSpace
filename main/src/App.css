@@ -351,6 +351,87 @@ li {
   color: #c084fc !important;
 }
 
+.stat-value.is-masked {
+  letter-spacing: 0.12em;
+}
+
+.money-privacy-row {
+  margin-top: 16px;
+}
+
+.pin-reveal-btn {
+  background-color: #27272a;
+  color: #e2e8f0;
+  border: 1px solid #3f3f46;
+}
+
+.pin-reveal-btn:hover {
+  background-color: #282b3a;
+  color: #ffffff;
+}
+
+.pin-lock {
+  max-width: 420px;
+  margin-bottom: 24px;
+  padding: 28px;
+  background-color: #161821;
+  border: 1px solid #282b3a;
+  border-radius: 20px;
+}
+
+.pin-lock h2 {
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.pin-lock .subtitle {
+  color: #94a3b8;
+  margin-bottom: 20px;
+}
+
+.pin-lock-form {
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.pin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-field .password-field {
+  width: 100%;
+}
+
+.pin-field span {
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.pin-lock-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pin-lock-error {
+  margin: 0;
+  color: #f87171;
+  font-size: 0.9rem;
+}
+
+.pin-lock-notice {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.pin-lock-links {
+  margin-top: 16px;
+}
+
 .auth-screen {
   min-height: 100vh;
   display: flex;
