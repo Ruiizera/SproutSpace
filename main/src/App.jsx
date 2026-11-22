@@ -9,8 +9,10 @@ import TaskList from './features/tasks/TaskList'
 import Notes from './features/notes/Notes'
 import BudgetTracker from './features/budget/BudgetTracker'
 import ExpenseTracker from './features/expenses/ExpenseTracker'
+import HabitTracker from './features/habits/HabitTracker'
 import Links from './features/links/Links'
 import Schedule from './features/schedule/Schedule'
+import PinLock from './features/privacy/PinLock'
 import { inMonth, leftToPay, toMonthKey } from './features/expenses/expenseUtils'
 
 const toAccount = (row) => ({
@@ -80,9 +82,16 @@ function App() {
   const [accounts, setAccounts] = useState([])
   const [accountEntries, setAccountEntries] = useState([])
   const [expenses, setExpenses] = useState([])
+  const [habits, setHabits] = useState([])
+  const [habitLogs, setHabitLogs] = useState([])
+  const [moods, setMoods] = useState([])
+  const [moodLogs, setMoodLogs] = useState([])
+  const [sleepLogs, setSleepLogs] = useState([])
   const [links, setLinks] = useState([])
   const [linkCategories, setLinkCategories] = useState([])
   const [scheduleBlocks, setScheduleBlocks] = useState([])
+  const [unlockedTab, setUnlockedTab] = useState(null)
+  const [pinPromptOpen, setPinPromptOpen] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -95,12 +104,23 @@ function App() {
     const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
+      if (!newSession) {
+        setUnlockedTab(null)
+        setPinPromptOpen(false)
+      }
     })
 
     return () => data.subscription.unsubscribe()
   }, [])
 
   const userId = session?.user?.id
+  const moneyUnlocked = unlockedTab === activeTab
+
+  const selectTab = (tab) => {
+    setPinPromptOpen(false)
+    if (tab !== activeTab) setUnlockedTab(null)
+    setActiveTab(tab)
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -113,11 +133,30 @@ function App() {
         console.error('Could not import local data', error)
       }
 
-      const [accountsResult, tasksResult, notesResult, expensesResult, categoriesResult, linksResult, scheduleResult, entriesResult] = await Promise.all([
+      const [
+        accountsResult,
+        tasksResult,
+        notesResult,
+        expensesResult,
+        habitsResult,
+        habitLogsResult,
+        moodsResult,
+        moodLogsResult,
+        sleepLogsResult,
+        categoriesResult,
+        linksResult,
+        scheduleResult,
+        entriesResult
+      ] = await Promise.all([
         supabase.from('accounts').select('*').order('created_at'),
         supabase.from('tasks').select('*').order('created_at'),
         supabase.from('notes').select('*').order('created_at'),
         supabase.from('expenses').select('*').order('created_at'),
+        supabase.from('habits').select('*').order('created_at'),
+        supabase.from('habit_logs').select('*'),
+        supabase.from('moods').select('*').order('created_at'),
+        supabase.from('mood_logs').select('*'),
+        supabase.from('sleep_logs').select('*'),
         supabase.from('link_categories').select('*').order('name'),
         supabase.from('links').select('*').order('created_at', { ascending: false }),
         supabase.from('schedule_blocks').select('*').order('day').order('start_time'),
@@ -171,6 +210,18 @@ function App() {
         if (!alreadyReported) setSyncError(message)
       } else {
         setAccountEntries(entriesResult.data.map(toEntry))
+      }
+      const habitError = habitsResult.error || habitLogsResult.error || moodsResult.error || moodLogsResult.error || sleepLogsResult.error
+      if (habitError) {
+        const alreadyReported = expensesResult.error || categoriesResult.error
+          || linksResult.error || scheduleResult.error || entriesResult.error
+        if (!alreadyReported) setSyncError(habitError.message)
+      } else {
+        setHabits(habitsResult.data)
+        setHabitLogs(habitLogsResult.data)
+        setMoods(moodsResult.data)
+        setMoodLogs(moodLogsResult.data)
+        setSleepLogs(sleepLogsResult.data)
       }
     }
 
@@ -401,6 +452,140 @@ function App() {
     setExpenses(current => current.filter(expense => expense.id !== id))
   }
 
+  const duplicateMessage = (error) =>
+    error.code === '23505' ? { message: 'That name is already on the tracker.' } : error
+
+  const handleAddHabit = async (name, color) => {
+    const { data, error } = await supabase
+      .from('habits')
+      .insert({ name, color })
+      .select()
+      .single()
+    if (error) {
+      reportError(duplicateMessage(error))
+      return false
+    }
+    setHabits(current => [...current, data])
+    return true
+  }
+
+  const deleteHabit = async (id) => {
+    const { error } = await supabase.from('habits').delete().eq('id', id)
+    if (error) return reportError(error)
+    setHabits(current => current.filter(habit => habit.id !== id))
+    setHabitLogs(current => current.filter(log => log.habit_id !== id))
+  }
+
+  const toggleHabit = async (habitId, logDate) => {
+    const existing = habitLogs.find(log => log.habit_id === habitId && String(log.log_date).slice(0, 10) === logDate)
+    if (existing) {
+      const { error } = await supabase.from('habit_logs').delete().eq('id', existing.id)
+      if (error) return reportError(error)
+      setHabitLogs(current => current.filter(log => log.id !== existing.id))
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('habit_logs')
+      .insert({ habit_id: habitId, log_date: logDate })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setHabitLogs(current => [...current, data])
+  }
+
+  const handleAddMood = async (name, color) => {
+    const { data, error } = await supabase
+      .from('moods')
+      .insert({ name, color })
+      .select()
+      .single()
+    if (error) {
+      reportError(duplicateMessage(error))
+      return false
+    }
+    setMoods(current => [...current, data])
+    return true
+  }
+
+  const deleteMood = async (id) => {
+    const { error } = await supabase.from('moods').delete().eq('id', id)
+    if (error) return reportError(error)
+    setMoods(current => current.filter(mood => mood.id !== id))
+    setMoodLogs(current => current.filter(log => log.mood_id !== id))
+  }
+
+  const setMoodForDate = async (moodId, logDate) => {
+    const existing = moodLogs.find(log => String(log.log_date).slice(0, 10) === logDate)
+    if (existing?.mood_id === moodId) {
+      const { error } = await supabase.from('mood_logs').delete().eq('id', existing.id)
+      if (error) return reportError(error)
+      setMoodLogs(current => current.filter(log => log.id !== existing.id))
+      return
+    }
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from('mood_logs')
+        .update({ mood_id: moodId })
+        .eq('id', existing.id)
+        .select()
+        .single()
+      if (error) return reportError(error)
+      setMoodLogs(current => current.map(log => log.id === existing.id ? data : log))
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('mood_logs')
+      .insert({ mood_id: moodId, log_date: logDate })
+      .select()
+      .single()
+    if (error) return reportError(error)
+    setMoodLogs(current => [...current, data])
+  }
+
+  const setSleepHours = async (logDate, hours) => {
+    const existing = sleepLogs.find(log => String(log.log_date).slice(0, 10) === logDate)
+    if (hours == null) {
+      if (!existing) return true
+      const { error } = await supabase.from('sleep_logs').delete().eq('id', existing.id)
+      if (error) {
+        reportError(error)
+        return false
+      }
+      setSleepLogs(current => current.filter(log => log.id !== existing.id))
+      return true
+    }
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from('sleep_logs')
+        .update({ hours })
+        .eq('id', existing.id)
+        .select()
+        .single()
+      if (error) {
+        reportError(error)
+        return false
+      }
+      setSleepLogs(current => current.map(log => log.id === existing.id ? data : log))
+      return true
+    }
+
+    const { data, error } = await supabase
+      .from('sleep_logs')
+      .insert({ log_date: logDate, hours })
+      .select()
+      .single()
+    if (error) {
+      reportError(error)
+      return false
+    }
+    setSleepLogs(current => [...current, data])
+    return true
+  }
+
   const handleAddLink = async (link) => {
     const { data, error } = await supabase
       .from('links')
@@ -501,10 +686,17 @@ function App() {
     setExpenses([])
     setTasks([])
     setNotes([])
+    setHabits([])
+    setHabitLogs([])
+    setMoods([])
+    setMoodLogs([])
+    setSleepLogs([])
     setLinks([])
     setLinkCategories([])
     setScheduleBlocks([])
     setSyncError('')
+    setUnlockedTab(null)
+    setPinPromptOpen(false)
   }
 
   if (!supabase) {
@@ -546,7 +738,7 @@ function App() {
   return (
     <WorkspaceLayout
       activeTab={activeTab}
-      setActiveTab={setActiveTab}
+      setActiveTab={selectTab}
       userEmail={session.user.email}
       onSignOut={handleSignOut}
     >
@@ -558,15 +750,33 @@ function App() {
       )}
 
       {activeTab === 'Dashboard' && (
-        <Dashboard
-          totalTasks={totalTasks}
-          completedTasks={completedTasks}
-          pendingTasks={pendingTasks}
-          notesCount={notes.length}
-          remainingBalance={remainingBalance}
-          expensesLeftToPay={expensesLeftToPay}
-          plannedToday={plannedToday}
-        />
+        <>
+          {pinPromptOpen && !moneyUnlocked && (
+            <PinLock
+              userId={userId}
+              title="Show amounts"
+              intro="Enter your PIN to see the money totals."
+              onUnlock={() => {
+                setUnlockedTab('Dashboard')
+                setPinPromptOpen(false)
+              }}
+              onCancel={() => setPinPromptOpen(false)}
+            />
+          )}
+          <Dashboard
+            totalTasks={totalTasks}
+            completedTasks={completedTasks}
+            pendingTasks={pendingTasks}
+            notesCount={notes.length}
+            remainingBalance={remainingBalance}
+            expensesLeftToPay={expensesLeftToPay}
+            plannedToday={plannedToday}
+            moneyHidden={!moneyUnlocked}
+            moneyPromptOpen={pinPromptOpen && !moneyUnlocked}
+            onShowMoney={() => setPinPromptOpen(true)}
+            onHideMoney={() => setUnlockedTab(null)}
+          />
+        </>
       )}
 
       {activeTab === 'Schedule' && (
@@ -609,22 +819,57 @@ function App() {
       )}
 
       {activeTab === 'Budget' && (
-        <BudgetTracker
-          accounts={accounts}
-          entries={accountEntries}
-          onSaveAccount={handleSaveAccount}
-          onAddAmount={handleAddAmount}
-          onDeleteAccount={deleteAccount}
-          totalBalance={remainingBalance}
-        />
+        moneyUnlocked ? (
+          <BudgetTracker
+            accounts={accounts}
+            entries={accountEntries}
+            onSaveAccount={handleSaveAccount}
+            onAddAmount={handleAddAmount}
+            onDeleteAccount={deleteAccount}
+            totalBalance={remainingBalance}
+          />
+        ) : (
+          <PinLock
+            userId={userId}
+            title="Budget is locked"
+            intro="Enter your PIN to see your accounts."
+            onUnlock={() => setUnlockedTab('Budget')}
+          />
+        )
       )}
 
       {activeTab === 'Expenses' && (
-        <ExpenseTracker
-          expenses={expenses}
-          onAddExpenses={handleAddExpenses}
-          onUpdateExpense={updateExpense}
-          onDeleteExpense={deleteExpense}
+        moneyUnlocked ? (
+          <ExpenseTracker
+            expenses={expenses}
+            onAddExpenses={handleAddExpenses}
+            onUpdateExpense={updateExpense}
+            onDeleteExpense={deleteExpense}
+          />
+        ) : (
+          <PinLock
+            userId={userId}
+            title="Expenses are locked"
+            intro="Enter your PIN to see your expenses."
+            onUnlock={() => setUnlockedTab('Expenses')}
+          />
+        )
+      )}
+
+      {activeTab === 'Habits' && (
+        <HabitTracker
+          habits={habits}
+          habitLogs={habitLogs}
+          moods={moods}
+          moodLogs={moodLogs}
+          sleepLogs={sleepLogs}
+          onAddHabit={handleAddHabit}
+          onDeleteHabit={deleteHabit}
+          onToggleHabit={toggleHabit}
+          onAddMood={handleAddMood}
+          onDeleteMood={deleteMood}
+          onSetMood={setMoodForDate}
+          onSetSleep={setSleepHours}
         />
       )}
     </WorkspaceLayout>
